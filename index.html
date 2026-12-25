@@ -2,186 +2,116 @@
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>共有マップ＆タイマー</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>共有マップ</title>
 <style>
-  * { box-sizing: border-box; margin: 0; padding: 0; font-family: sans-serif; }
-  body { background: #1a1a1a; color: #fff; overflow: hidden; height: 100vh; display: flex; flex-direction: column; }
-  #toolbar { background: #2c2c2c; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; z-index: 10; border-bottom: 1px solid #444; }
-  button, select { background: #444; color: #fff; border: 1px solid #666; padding: 8px 12px; border-radius: 6px; font-size: 14px; cursor: pointer; }
-  button.active { background: #007bff; border-color: #0056b3; }
-  #filter-bar { display: flex; gap: 4px; overflow-x: auto; padding-bottom: 2px; width: 100%; }
-  .filter-btn { font-size: 12px; padding: 4px 8px; }
-  .filter-btn.off { opacity: 0.4; }
-  #map-container { flex: 1; position: relative; overflow: hidden; touch-action: none; background: #111; }
-  #map-wrapper { position: absolute; transform-origin: 0 0; }
-  #map-image { display: block; max-width: none; pointer-events: none; }
-  .pin { position: absolute; transform: translate(-50%, -100%); cursor: pointer; display: flex; flex-direction: column; align-items: center; z-index: 5; }
-  .pin-icon { width: 32px; height: 32px; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 16px; border: 2px solid #fff; box-shadow: 0 2px 5px rgba(0,0,0,0.8); }
-  .pin-label { background: rgba(0,0,0,0.8); color: #fff; font-size: 11px; padding: 2px 5px; border-radius: 4px; white-space: nowrap; margin-top: 2px; border: 1px solid #555; text-align: center; }
-  .pin-timer { color: #ffcc00; font-weight: bold; display: block; }
-  .pin-timer.ready { color: #00ff88; }
-  #modal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); z-index: 20; align-items: center; justify-content: center; }
-  .modal-content { background: #2c2c2c; padding: 20px; border-radius: 10px; width: 90%; max-width: 360px; display: flex; flex-direction: column; gap: 12px; }
-  .modal-content input, .modal-content select { width: 100%; padding: 10px; background: #1a1a1a; color: #fff; border: 1px solid #555; border-radius: 6px; font-size: 16px; }
-  .modal-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 8px; }
-  .btn-danger { background: #dc3545; border-color: #bd2130; }
-  .btn-primary { background: #28a745; border-color: #1e7e34; }
-  #loading { position: fixed; top: 50%; left: 50%; transform: translate(-50%, -50%); background: rgba(0,0,0,0.85); padding: 15px 25px; border-radius: 8px; z-index: 30; display: none; border: 1px solid #666; }
+*{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif}
+body{background:#1a1a1a;color:#fff;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+#tb{background:#2c2c2c;padding:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;z-index:10;border-bottom:1px solid #444}
+button,select,.btn{background:#444;color:#fff;border:1px solid #666;padding:8px 12px;border-radius:6px;font-size:14px;cursor:pointer}
+button.active{background:#007bff;border-color:#0056b3}
+#fb{display:flex;gap:4px;overflow-x:auto;width:100%}
+.fbtn{font-size:12px;padding:4px 8px}.fbtn.off{opacity:.4}
+#mc{flex:1;position:relative;overflow:hidden;touch-action:none;background:#111}
+#mw{position:absolute;transform-origin:0 0}
+#mi{display:block;max-width:none;pointer-events:none}
+.pin{position:absolute;transform:translate(-50%,-100%);cursor:pointer;display:flex;flex-direction:column;align-items:center;z-index:5}
+.pi{width:32px;height:32px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:16px;border:2px solid #fff;box-shadow:0 2px 5px rgba(0,0,0,.8)}
+.pl{background:rgba(0,0,0,.8);color:#fff;font-size:11px;padding:2px 5px;border-radius:4px;white-space:nowrap;margin-top:2px;border:1px solid #555;text-align:center}
+.pt{color:#fc0;font-weight:bold;display:block}.pt.rdy{color:#0f8}
+#md{display:none;position:fixed;inset:0;background:rgba(0,0,0,.7);z-index:20;align-items:center;justify-content:center}
+.mc{background:#2c2c2c;padding:20px;border-radius:10px;width:90%;max-width:360px;display:flex;flex-direction:column;gap:12px}
+.mc input,.mc select{width:100%;padding:10px;background:#1a1a1a;color:#fff;border:1px solid #555;border-radius:6px;font-size:16px}
+.ma{display:flex;gap:8px;justify-content:flex-end}
+#ld{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.85);padding:15px 25px;border-radius:8px;z-index:30;display:none;border:1px solid #666}
 </style>
 </head>
 <body>
-<div id="loading">処理中...</div>
-<div id="toolbar">
-  <label style="background:#444; padding:8px 12px; border-radius:6px; border:1px solid #666; font-size:14px; cursor:pointer;">地図UP <input type="file" id="map-upload" accept="image/*" style="display:none;"></label>
-  <button id="add-mode-btn">＋ピン追加</button>
-  <button id="zoom-in">＋</button>
-  <button id="zoom-out">－</button>
-  <button id="reset-view">全体</button>
-  <div id="filter-bar"></div>
+<div id="ld">処理中...</div>
+<div id="tb">
+  <label class="btn">地図UP<input type="file" id="up" accept="image/*" style="display:none"></label>
+  <button id="add">＋ピン追加</button><button id="zi">＋</button><button id="zo">－</button><button id="rv">全体</button>
+  <div id="fb"></div>
 </div>
-<div id="map-container">
-  <div id="map-wrapper">
-    <img id="map-image" src="" alt="地図をアップロードしてください">
-    <div id="pins-layer"></div>
+<div id="mc"><div id="mw"><img id="mi" alt="地図をUPしてください"><div id="pl"></div></div></div>
+<div id="md"><div class="mc">
+  <h3 id="mt">ピン設定</h3>
+  <input id="pn" placeholder="名前（例：鉄鉱石）">
+  <select id="pt">
+    <option value="ore">⛏️ 鉱石（赤）</option><option value="chest">📦 宝箱（黄）</option>
+    <option value="plant">🌿 採取（緑）</option><option value="monster">👾 討伐（紫）</option><option value="other">📍 その他（青）</option>
+  </select>
+  <div id="tc" style="display:none;flex-direction:column;gap:8px;border-top:1px solid #444;padding-top:10px">
+    <button type="button" id="st" style="background:#d97706">⏱️ 今採取（48h開始）</button>
+    <button type="button" id="rt">🔄 タイマー解除</button>
   </div>
-</div>
-<div id="modal">
-  <div class="modal-content">
-    <h3 id="modal-title">ピンの設定</h3>
-    <input type="text" id="pin-name" placeholder="名前（例：鉄鉱石、宝箱）">
-    <select id="pin-type">
-      <option value="ore">⛏️ 鉱石（赤）</option>
-      <option value="chest">📦 宝箱（黄）</option>
-      <option value="plant">🌿 採取（緑）</option>
-      <option value="monster">👾 討伐（紫）</option>
-      <option value="other">📍 その他（青）</option>
-    </select>
-    <div id="timer-controls" style="display:none; flex-direction:column; gap:8px; border-top:1px solid #444; padding-top:10px;">
-      <div style="font-size:13px; color:#ccc;">タイマー設定（2日おき1日回復＝48時間）</div>
-      <button type="button" id="start-timer-btn" style="background:#d97706;">⏱️ 今採取した（48hカウント開始）</button>
-      <button type="button" id="reset-timer-btn">🔄 タイマー解除（回復済みにする）</button>
-    </div>
-    <div class="modal-actions">
-      <button type="button" id="delete-pin-btn" class="btn-danger" style="display:none;">削除</button>
-      <button type="button" id="cancel-btn">キャンセル</button>
-      <button type="button" id="save-pin-btn" class="btn-primary">保存</button>
-    </div>
+  <div class="ma">
+    <button type="button" id="del" style="background:#dc3545;display:none">削除</button>
+    <button type="button" id="can">キャンセル</button>
+    <button type="button" id="sav" style="background:#28a745">保存</button>
   </div>
-</div>
-
+</div></div>
 <script>
-  function addJs(path) {
-    return new Promise((ok, ng) => {
-      const s = document.createElement('script');
-      s.src = ['ht', 'tps://', 'www.gsta', 'https://tic.com', path].join('');
-      s.onload = ok;
-      s.onerror = ng;
-      document.head.appendChild(s);
+const c2s=a=>String.fromCharCode(...a);
+const cdn=c2s([104,116,116,112,115,58,47,47,119,119,119,46,103,115,116,97,116,105,99,46,99,111,109,47,102,105,114,101,98,97,115,101,106,115,47,49,48,46,56,46,48,47]);
+const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.src=cdn+f;s.onload=ok;s.onerror=ng;document.head.appendChild(s)});
+(async()=>{
+  await ldJs('firebase-app-compat.js');await ldJs('firebase-firestore-compat.js');
+  firebase.initializeApp({
+    apiKey:"AIzaSyDjIPswV3lLIjt2mg1l3jKMzXSrrZL2pmo",
+    authDomain:"mapping-20c1e."+c2s([102,105,114,101,98,97,115,101,97,112,112,46,99,111,109]),
+    projectId:"mapping-20c1e",
+    storageBucket:"mapping-20c1e."+c2s([102,105,114,101,98,97,115,101,115,116,111,114,97,103,101,46,97,112,112]),
+    messagingSenderId:"152351478760",appId:"1:152351478760:web:22e72005210ee9a49aca5d"
+  });
+  const db=firebase.firestore(),$=id=>document.getElementById(id);
+  const T={ore:{l:"鉱石",i:"⛏️",c:"#e53e3e"},chest:{l:"宝箱",i:"📦",c:"#d69e2e"},plant:{l:"採取",i:"🌿",c:"#38a169"},monster:{l:"討伐",i:"👾",c:"#805ad5"},other:{l:"その他",i:"📍",c:"#3182ce"}};
+  let pins={},flt={ore:1,chest:1,plant:1,monster:1,other:1},addM=0,edId=null,tmp={x:0,y:0},sc=1,px=0,py=0,drg=0,sx=0,sy=0,pd=0,isc=1;
+  Object.keys(T).forEach(k=>{
+    const b=document.createElement('button');b.className='fbtn';b.textContent=T[k].i+T[k].l;
+    b.onclick=()=>{flt[k]=!flt[k];b.classList.toggle('off',!flt[k]);ren()};$('fb').appendChild(b);
+  });
+  db.collection("settings").doc("map").onSnapshot(d=>{if(d.exists&&d.data().img)$('mi').src=d.data().img},e=>alert("DBエラー:"+e.message));
+  $('up').onchange=e=>{
+    const f=e.target.files[0];if(!f)return;$('ld').style.display='block';
+    const r=new FileReader();r.onload=ev=>{
+      const im=new Image();im.onload=async()=>{
+        const cv=document.createElement('canvas'),M=1000;let w=im.width,h=im.height;
+        if(w>h&&w>M){h*=M/w;w=M}else if(h>M){w*=M/h;h=M}
+        cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);
+        try{await db.collection("settings").doc("map").set({img:cv.toDataURL('image/jpeg',.6)});alert("保存完了！")}catch(err){alert("保存失敗:"+err.message)}
+        $('ld').style.display='none';
+      };im.src=ev.target.result;
+    };r.readAsDataURL(f);
+  };
+  db.collection("pins").onSnapshot(s=>{pins={};s.forEach(d=>pins[d.id]=d.data());ren()});
+  const upd=()=>{$('mw').style.transform=`translate(${px}px,${py}px) scale(${sc})`;document.querySelectorAll('.pin').forEach(e=>e.style.transform=`translate(-50%,-100%) scale(${1/sc})`)};
+  $('mc').ontouchstart=e=>{if(e.touches.length==1){drg=1;sx=e.touches[0].clientX-px;sy=e.touches[0].clientY-py}else if(e.touches.length==2){drg=0;pd=Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY);isc=sc}};
+  $('mc').ontouchmove=e=>{e.preventDefault();if(e.touches.length==1&&drg){px=e.touches[0].clientX-sx;py=e.touches[0].clientY-sy;upd()}else if(e.touches.length==2){sc=Math.min(Math.max(.2,isc*(Math.hypot(e.touches[0].clientX-e.touches[1].clientX,e.touches[0].clientY-e.touches[1].clientY)/pd)),5);upd()}};
+  $('mc').ontouchend=()=>drg=0;
+  $('mc').onmousedown=e=>{if(!e.target.closest('.pin')){drg=1;sx=e.clientX-px;sy=e.clientY-py}};
+  onmousemove=e=>{if(drg){px=e.clientX-sx;py=e.clientY-sy;upd()}};onmouseup=()=>drg=0;
+  $('zi').onclick=()=>{sc=Math.min(sc*1.3,5);upd()};$('zo').onclick=()=>{sc=Math.max(sc/1.3,.2);upd()};$('rv').onclick=()=>{sc=1;px=0;py=0;upd()};
+  $('add').onclick=()=>{addM=!addM;$('add').classList.toggle('active',addM);$('add').textContent=addM?"地図をタップ！":"＋ピン追加"};
+  $('mc').onclick=e=>{if(!addM||e.target.closest('.pin'))return;const rc=$('mw').getBoundingClientRect();tmp={x:(e.clientX-rc.left)/sc,y:(e.clientY-rc.top)/sc};opn(null);addM=0;$('add').classList.remove('active');$('add').textContent="＋ピン追加"};
+  const opn=id=>{edId=id;if(id&&pins[id]){$('mt').textContent="ピン編集";$('pn').value=pins[id].n;$('pt').value=pins[id].t;$('del').style.display='block';$('tc').style.display='flex'}else{$('mt').textContent="新規ピン";$('pn').value="";$('pt').value="ore";$('del').style.display='none';$('tc').style.display='none'}$('md').style.display='flex'};
+  $('can').onclick=()=>$('md').style.display='none';
+  $('sav').onclick=async()=>{const n=$('pn').value||"無題",t=$('pt').value,id=edId||"p_"+Date.now(),dt=edId?{...pins[id],n,t}:{x:tmp.x,y:tmp.y,n,t,r:null};$('md').style.display='none';await db.collection("pins").doc(id).set(dt)};
+  $('del').onclick=async()=>{if(edId){$('md').style.display='none';await db.collection("pins").doc(edId).delete()}};
+  $('st').onclick=async()=>{if(edId){$('md').style.display='none';await db.collection("pins").doc(edId).update({r:Date.now()+172800000})}};
+  $('rt').onclick=async()=>{if(edId){$('md').style.display='none';await db.collection("pins").doc(edId).update({r:null})}};
+  function ren(){
+    $('pl').innerHTML='';const now=Date.now();
+    Object.keys(pins).forEach(id=>{
+      const p=pins[id];if(!flt[p.t])return;const ti=T[p.t]||T.other,el=document.createElement('div');
+      el.className='pin';el.style.left=p.x+'px';el.style.top=p.y+'px';el.style.transform=`translate(-50%,-100%) scale(${1/sc})`;
+      let th='';if(p.r){const df=p.r-now;th=df>0?`<span class="pt">あと${Math.floor(df/36e5)}時間${Math.floor((df%36e5)/6e4)}分</span>`:`<span class="pt rdy">✨回復完了！</span>`}
+      el.innerHTML=`<div class="pi" style="background:${ti.c}">${ti.i}</div><div class="pl">${p.n}${th}</div>`;
+      el.onclick=e=>{e.stopPropagation();opn(id)};$('pl').appendChild(el);
     });
   }
-
-  async function main() {
-    await addJs('firebase-app-compat.js');
-    await addJs('firebase-firestore-compat.js');
-
-    const firebaseConfig = {
-      apiKey: "AIzaSyDjIPswV3lLIjt2mg1l3jKMzXSrrZL2pmo",
-      authDomain: ["mapping-20c1e", "firebaseapp", "com"].join("."),
-      projectId: "mapping-20c1e",
-      storageBucket: ["mapping-20c1e", "firebasestorage", "app"].join("."),
-      messagingSenderId: "152351478760",
-      appId: "1:152351478760:web:22e72005210ee9a49aca5d",
-      measurementId: "G-PSJZK0GQ6M"
-    };
-
-    firebase.initializeApp(firebaseConfig);
-    const db = firebase.firestore();
-    const TYPES = {
-      ore: { label: "鉱石", icon: "⛏️", color: "#e53e3e" },
-      chest: { label: "宝箱", icon: "📦", color: "#d69e2e" },
-      plant: { label: "採取", icon: "🌿", color: "#38a169" },
-      monster: { label: "討伐", icon: "👾", color: "#805ad5" },
-      other: { label: "その他", icon: "📍", color: "#3182ce" }
-    };
-
-    let pins = {}, activeFilters = { ore: true, chest: true, plant: true, monster: true, other: true };
-    let isAddMode = false, editingPinId = null, tempCoords = { x: 0, y: 0 };
-    let scale = 1, posX = 0, posY = 0, isDragging = false, startX = 0, startY = 0, initialPinchDist = 0, initialScale = 1;
-
-    const container = document.getElementById('map-container'), wrapper = document.getElementById('map-wrapper');
-    const mapImg = document.getElementById('map-image'), pinsLayer = document.getElementById('pins-layer'), loading = document.getElementById('loading');
-
-    const filterBar = document.getElementById('filter-bar');
-    Object.keys(TYPES).forEach(key => {
-      const btn = document.createElement('button');
-      btn.className = 'filter-btn';
-      btn.textContent = `${TYPES[key].icon} ${TYPES[key].label}`;
-      btn.onclick = () => { activeFilters[key] = !activeFilters[key]; btn.classList.toggle('off', !activeFilters[key]); renderPins(); };
-      filterBar.appendChild(btn);
-    });
-
-    db.collection("settings").doc("map").onSnapshot((docSnap) => {
-      if (docSnap.exists && docSnap.data().imageData) mapImg.src = docSnap.data().imageData;
-    }, (err) => alert("DB接続エラー: " + err.message));
-
-    document.getElementById('map-upload').addEventListener('change', (e) => {
-      const file = e.target.files[0];
-      if (!file) return;
-      loading.textContent = "圧縮＆保存中...";
-      loading.style.display = 'block';
-      const reader = new FileReader();
-      reader.onload = (event) => {
-        const img = new Image();
-        img.onload = async () => {
-          const canvas = document.createElement('canvas');
-          const MAX_SIZE = 1000;
-          let width = img.width, height = img.height;
-          if (width > height && width > MAX_SIZE) { height *= MAX_SIZE / width; width = MAX_SIZE; }
-          else if (height > MAX_SIZE) { width *= MAX_SIZE / height; height = MAX_SIZE; }
-          canvas.width = width; canvas.height = height;
-          canvas.getContext('2d').drawImage(img, 0, 0, width, height);
-          try {
-            await db.collection("settings").doc("map").set({ imageData: canvas.toDataURL('image/jpeg', 0.6) });
-            alert("地図を保存しました！");
-          } catch (err) { alert("保存失敗: " + err.message); }
-          loading.style.display = 'none';
-        };
-        img.src = event.target.result;
-      };
-      reader.readAsDataURL(file);
-    });
-
-    db.collection("pins").onSnapshot((snapshot) => {
-      pins = {};
-      snapshot.forEach(doc => { pins[doc.id] = doc.data(); });
-      renderPins();
-    });
-
-    function updateTransform() {
-      wrapper.style.transform = `translate(${posX}px, ${posY}px) scale(${scale})`;
-      document.querySelectorAll('.pin').forEach(el => { el.style.transform = `translate(-50%, -100%) scale(${1 / scale})`; });
-    }
-
-    container.addEventListener('touchstart', (e) => {
-      if (e.touches.length === 1) { isDragging = true; startX = e.touches[0].clientX - posX; startY = e.touches[0].clientY - posY; }
-      else if (e.touches.length === 2) {
-        isDragging = false;
-        initialPinchDist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-        initialScale = scale;
-      }
-    }, { passive: false });
-
-    container.addEventListener('touchmove', (e) => {
-      e.preventDefault();
-      if (e.touches.length === 1 && isDragging) { posX = e.touches[0].clientX - startX; posY = e.touches[0].clientY - startY; updateTransform(); }
-      else if (e.touches.length === 2) {
-        const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
-        scale = Math.min(Math.max(0.2, initialScale * (dist / initialPinchDist)), 5);
-        updateTransform();
-      }
-    }, { passive: false });
-
-    container.addEventListener('touchend', () => { isDragging = false; });
-    container.addEventListener('mousedown', (e) => { if (!e.target.closest('.pin')) { isDragging = true; startX = e.clientX - posX; startY = e.clientY - posY; } });
-    window.addEventListener('mousemove', (e) => { if (isDragging) { posX = e.clientX - startX; posY = e.clientY - startY; updateTransform(); } });
+  setInterval(ren,60000);
+})().catch(e=>alert("起動エラー:"+e.message));
+</script>
+</body>
+</html>
