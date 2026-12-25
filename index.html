@@ -3,56 +3,62 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>高機能共有マップ</title>
+<title>高画質共有マップ</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
-body{background:#111;color:#fff;overflow:hidden;height:100vh;display:flex;flex-direction:column}
-#tb{background:#222;padding:6px 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;z-index:20;border-bottom:1px solid #333}
-button,.btn{background:#3a3a3a;color:#fff;border:1px solid #555;padding:7px 11px;border-radius:6px;font-size:13px;cursor:pointer;font-weight:bold}
+body{background:#0d0d0d;color:#fff;overflow:hidden;height:100vh;display:flex;flex-direction:column}
+#tb{background:#1e1e1e;padding:6px 8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center;z-index:20;border-bottom:1px solid #333}
+button,.btn{background:#333;color:#fff;border:1px solid #555;padding:7px 11px;border-radius:6px;font-size:13px;cursor:pointer;font-weight:bold}
 button.act{background:#0066cc;border-color:#3399ff}
 #fb{display:flex;gap:5px;overflow-x:auto;width:100%;padding-top:2px}
-.fbtn{font-size:12px;padding:4px 10px;white-space:nowrap;border-radius:14px}.fbtn.off{opacity:.3}
-#mc{flex:1;position:relative;overflow:hidden;touch-action:none;background:#0a0a0a}
+.fbtn{font-size:12px;padding:4px 9px;white-space:nowrap;border-radius:14px;display:flex;align-items:center;gap:4px}.fbtn.off{opacity:.3}
+.fbtn img{width:14px;height:14px;border-radius:50%;object-fit:cover}
+#mc{flex:1;position:relative;overflow:hidden;touch-action:none;background:#080808}
 #mw{position:absolute;transform-origin:0 0;left:0;top:0;will-change:transform}
 #mi{display:block;max-width:none;pointer-events:none}
-.pin{position:absolute;transform:translate(-50%,-100%);cursor:pointer;display:flex;flex-direction:column;align-items:center;z-index:10}
-.pi{width:36px;height:36px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;border:2px solid #fff;box-shadow:0 3px 6px rgba(0,0,0,.9)}
+.pin{position:absolute;transform:translate(-50%,-100%);cursor:pointer;display:flex;flex-direction:column;align-items:center;z-index:10;transition:filter .3s,opacity .3s}
+.pin.wait{filter:brightness(.55) grayscale(.4);opacity:.85}
+.pin.ready{filter:brightness(1.08);opacity:1}
+.ring{width:44px;height:44px;border-radius:50%;padding:4px;display:flex;align-items:center;justify-content:center;box-shadow:0 3px 8px rgba(0,0,0,.9)}
+.pin.ready .ring{box-shadow:0 0 12px rgba(255,255,255,.65),0 3px 8px rgba(0,0,0,.9)}
+.pi{width:100%;height:100%;border-radius:50%;background:#1a1a1a;display:flex;align-items:center;justify-content:center;font-size:18px;overflow:hidden}
+.pi img{width:100%;height:100%;object-fit:cover}
 .pl{background:rgba(15,15,15,.9);color:#fff;font-size:11px;padding:2px 6px;border-radius:4px;white-space:nowrap;margin-top:2px;border:1px solid #555;text-align:center}
-.pt{color:#fc0;font-weight:bold;display:block}.pt.rdy{color:#0f8}
 .md{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:30;align-items:center;justify-content:center}
 .mc{background:#242424;padding:18px;border-radius:10px;width:92%;max-width:360px;max-height:85vh;overflow-y:auto;display:flex;flex-direction:column;gap:10px;border:1px solid #444}
 .mc input,.mc select{width:100%;padding:9px;background:#141414;color:#fff;border:1px solid #555;border-radius:6px;font-size:15px}
 .ma{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
 .crow{display:flex;align-items:center;justify-content:space-between;background:#1a1a1a;padding:8px;border-radius:6px;border:1px solid #333}
-#ld{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);background:rgba(0,0,0,.9);padding:14px 24px;border-radius:8px;z-index:40;display:none;border:1px solid #666}
+.crow img{width:22px;height:22px;border-radius:50%;object-fit:cover;vertical-align:middle}
 </style>
 </head>
 <body>
-<div id="ld">処理中...</div>
 <div id="tb">
-  <label class="btn">地図UP<input type="file" id="up" accept="image/*" style="display:none"></label>
   <button id="add">＋ピン追加</button><button id="cmod">⚙️ 種類管理</button><button id="rv">全体表示</button>
   <div id="fb"></div>
 </div>
-<div id="mc"><div id="mw"><img id="mi" alt="地図をUPしてください"><div id="pl"></div></div></div>
+<div id="mc"><div id="mw"><img id="mi" src="map.jpg" alt="GitHubにmap.jpgを配置してください"><div id="pl"></div></div></div>
 
 <div id="md-pin" class="md"><div class="mc">
   <h3 id="mt">ピン設定</h3><input id="pn" placeholder="名前（例：鉄鉱石A）"><select id="pt"></select>
+  <div id="tinfo" style="font-size:13px;color:#ffcc00;text-align:center"></div>
   <div id="tc" style="display:none;flex-direction:column;gap:8px;border-top:1px solid #444;padding-top:10px">
     <button type="button" id="st" style="background:#d97706">⏱️ 採取完了（タイマー開始）</button>
-    <button type="button" id="rt">🔄 回復済みに戻す</button>
+    <button type="button" id="rt">🔄 100%（回復済み）に戻す</button>
   </div>
   <div class="ma"><button type="button" id="del" style="background:#dc3545;display:none">削除</button><button type="button" id="can">閉じる</button><button type="button" id="sav" style="background:#28a745">保存</button></div>
 </div></div>
 
 <div id="md-cat" class="md"><div class="mc">
-  <h3>ピンの種類管理（無限追加）</h3>
-  <div style="display:flex;gap:6px">
-    <input id="nc-i" value="📍" style="width:50px;text-align:center" placeholder="絵文字">
+  <h3>ピンの種類管理</h3>
+  <div style="display:flex;gap:6px;align-items:center">
+    <input id="nc-i" value="📍" style="width:46px;text-align:center" placeholder="絵文字">
+    <label class="btn" style="padding:9px;font-size:12px;white-space:nowrap">画像選択<input type="file" id="nc-img" accept="image/*" style="display:none"></label>
     <input id="nc-n" placeholder="種類名（例：特産品）">
   </div>
+  <div id="img-prev" style="font-size:12px;color:#00ff88;display:none">✅ 画像アイコン選択済み</div>
   <div style="display:flex;gap:6px;align-items:center">
-    <input type="color" id="nc-c" value="#e53e3e" style="width:50px;height:38px;padding:2px">
+    <input type="color" id="nc-c" value="#e53e3e" style="width:46px;height:38px;padding:2px">
     <input type="number" id="nc-h" value="48" placeholder="回復時間(h)">
     <button type="button" id="nc-add" style="background:#28a745;white-space:nowrap">＋追加</button>
   </div>
@@ -67,8 +73,8 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   await ldJs('firebase-app-compat.js');await ldJs('firebase-firestore-compat.js');
   firebase.initializeApp({apiKey:"AIzaSyDjIPswV3lLIjt2mg1l3jKMzXSrrZL2pmo",authDomain:"mapping-20c1e."+c2s([102,105,114,101,98,97,115,101,97,112,112,46,99,111,109]),projectId:"mapping-20c1e",storageBucket:"mapping-20c1e."+c2s([102,105,114,101,98,97,115,101,115,116,111,114,97,103,101,46,97,112,112]),messagingSenderId:"152351478760",appId:"1:152351478760:web:22e72005210ee9a49aca5d"});
   const db=firebase.firestore(),$=id=>document.getElementById(id);
-  let cats={c1:{n:"鉱石",i:"⛏️",c:"#e53e3e",h:48},c2:{n:"宝箱",i:"📦",c:"#d69e2e",h:24},c3:{n:"採取",i:"🌿",c:"#38a169",h:48}};
-  let pins={},flt={},addM=0,edId=null,tmp={x:0,y:0};
+  let cats={c1:{n:"鉱石",i:"⛏️",img:"",c:"#e53e3e",h:48},c2:{n:"宝箱",i:"📦",img:"",c:"#d69e2e",h:24},c3:{n:"採取",i:"🌿",img:"",c:"#38a169",h:48}};
+  let pins={},flt={},addM=0,edId=null,tmp={x:0,y:0},selImg="";
   let sc=1,px=0,py=0,isDrag=0,moved=0,sx=0,sy=0,pDist=0,pMid={x:0,y:0},iSc=1,iPos={x:0,y:0};
   const upd=()=>{
     $('mw').style.transform=`translate3d(${px}px,${py}px,0) scale(${sc})`;
@@ -97,7 +103,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       const t1=e.touches[0],t2=e.touches[1];
       const nDist=Math.hypot(t1.clientX-t2.clientX,t1.clientY-t2.clientY);
       const nMid={x:(t1.clientX+t2.clientX)/2,y:(t1.clientY+t2.clientY)/2};
-      const nSc=Math.min(Math.max(.15,iSc*(nDist/pDist)),8);
+      const nSc=Math.min(Math.max(.1,iSc*(nDist/pDist)),8);
       const ratio=nSc/iSc;
       px=nMid.x-(pMid.x-iPos.x)*ratio;
       py=nMid.y-(pMid.y-iPos.y)*ratio;
@@ -112,41 +118,51 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   mc.addEventListener('wheel',e=>{
     e.preventDefault();
     const r=mc.getBoundingClientRect(),mx=e.clientX-r.left,my=e.clientY-r.top;
-    const nSc=Math.min(Math.max(.15,sc*(e.deltaY<0?1.2:0.83)),8);
+    const nSc=Math.min(Math.max(.1,sc*(e.deltaY<0?1.2:0.83)),8);
     px=mx-(mx-px)*(nSc/sc);py=my-(my-py)*(nSc/sc);sc=nSc;upd();
   },{passive:false});
 
   $('rv').onclick=()=>{sc=1;px=0;py=0;upd()};
+
+  // アイコン画像の自動軽量化（64x64px）
+  $('nc-img').onchange=e=>{
+    const f=e.target.files[0];if(!f)return;
+    const r=new FileReader();r.onload=ev=>{
+      const im=new Image();im.onload=()=>{
+        const cv=document.createElement('canvas');cv.width=64;cv.height=64;
+        const s=Math.min(im.width,im.height),ox=(im.width-s)/2,oy=(im.height-s)/2;
+        cv.getContext('2d').drawImage(im,ox,oy,s,s,0,0,64,64);
+        selImg=cv.toDataURL('image/jpeg',.8);
+        $('img-prev').style.display='block';
+      };im.src=ev.target.result;
+    };r.readAsDataURL(f);
+  };
 
   const bCat=()=>{
     $('fb').innerHTML='';$('pt').innerHTML='';$('c-list').innerHTML='';
     Object.keys(cats).forEach(k=>{
       if(flt[k]===undefined)flt[k]=1;
       const c=cats[k];
-      const b=document.createElement('button');b.className='fbtn'+(flt[k]?'':' off');b.textContent=`${c.i} ${c.n}`;
+      const iconHtml=c.img?`<img src="${c.img}">`:c.i;
+      const b=document.createElement('button');b.className='fbtn'+(flt[k]?'':' off');b.innerHTML=`${iconHtml} ${c.n}`;
       b.onclick=()=>{flt[k]=!flt[k];b.classList.toggle('off',!flt[k]);renP()};$('fb').appendChild(b);
       const o=document.createElement('option');o.value=k;o.textContent=`${c.i} ${c.n} (${c.h}h)`;$('pt').appendChild(o);
       const row=document.createElement('div');row.className='crow';
-      row.innerHTML=`<span><b style="color:${c.c}">●</b> ${c.i} ${c.n} (${c.h}時間)</span>`;
+      row.innerHTML=`<span><b style="color:${c.c}">●</b> ${iconHtml} ${c.n} (${c.h}時間)</span>`;
       const dbn=document.createElement('button');dbn.textContent='削除';dbn.style.cssText='background:#dc3545;padding:4px 8px;font-size:12px';
-      dbn.onclick=async()=>{if(Object.keys(cats).length>1&&confirm(`「${c.n}」を削除しますか？`))await db.collection("settings").doc("cats_v2").update({[k]:firebase.firestore.FieldValue.delete()})};
+      dbn.onclick=async()=>{if(Object.keys(cats).length>1&&confirm(`「${c.n}」を削除しますか？`))await db.collection("settings").doc("cats_v3").update({[k]:firebase.firestore.FieldValue.delete()})};
       row.appendChild(dbn);$('c-list').appendChild(row);
     });
   };
-  db.collection("settings").doc("cats_v2").onSnapshot(d=>{if(d.exists&&Object.keys(d.data()).length)cats=d.data();bCat();renP()});
-  $('cmod').onclick=()=>{$('md-cat').style.display='flex'};
+  db.collection("settings").doc("cats_v3").onSnapshot(d=>{if(d.exists&&Object.keys(d.data()).length)cats=d.data();bCat();renP()});
+  $('cmod').onclick=()=>{selImg="";$('img-prev').style.display='none';$('md-cat').style.display='flex'};
   $('c-can').onclick=()=>$('md-cat').style.display='none';
   $('nc-add').onclick=async()=>{
     const n=$('nc-n').value.trim();if(!n)return alert("種類名を入力してください");
     const i=$('nc-i').value.trim()||"📍",c=$('nc-c').value,h=Math.max(1,parseInt($('nc-h').value)||48);
-    const id="c_"+Date.now();$('nc-n').value='';
-    await db.collection("settings").doc("cats_v2").set({[id]:{n,i,c,h}},{merge:true});
-  };
-
-  db.collection("settings").doc("map").onSnapshot(d=>{if(d.exists&&d.data().img)$('mi').src=d.data().img});
-  $('up').onchange=e=>{
-    const f=e.target.files[0];if(!f)return;$('ld').style.display='block';
-    const r=new FileReader();r.onload=ev=>{const im=new Image();im.onload=async()=>{const cv=document.createElement('canvas'),M=1400;let w=im.width,h=im.height;if(w>h&&w>M){h*=M/w;w=M}else if(h>M){w*=M/h;h=M}cv.width=w;cv.height=h;cv.getContext('2d').drawImage(im,0,0,w,h);await db.collection("settings").doc("map").set({img:cv.toDataURL('image/jpeg',.7)});$('ld').style.display='none'};im.src=ev.target.result};r.readAsDataURL(f);
+    const id="c_"+Date.now();$('nc-n').value='';$('img-prev').style.display='none';
+    const data={n,i,img:selImg,c,h};selImg="";
+    await db.collection("settings").doc("cats_v3").set({[id]:data},{merge:true});
   };
 
   db.collection("pins").onSnapshot(s=>{pins={};s.forEach(d=>pins[d.id]=d.data());renP()});
@@ -161,30 +177,45 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   const opnP=id=>{
     edId=id;const firstK=Object.keys(cats)[0];
     if(id&&pins[id]){
-      $('mt').textContent="ピン編集";$('pn').value=pins[id].n;$('pt').value=cats[pins[id].t]?pins[id].t:firstK;
-      const h=(cats[pins[id].t]||cats[firstK]).h;$('st').textContent=`⏱️ 採取完了（${h}時間開始）`;
+      const p=pins[id],c=cats[p.t]||cats[firstK];
+      $('mt').textContent="ピン編集";$('pn').value=p.n;$('pt').value=cats[p.t]?p.t:firstK;
+      $('st').textContent=`⏱️ 採取完了（${c.h}時間開始）`;
+      if(p.r&&p.r>Date.now()){
+        const df=p.r-Date.now();
+        $('tinfo').textContent=`回復まで あと ${Math.floor(df/36e5)}時間${Math.floor((df%36e5)/6e4)}分`;
+      }else{$('tinfo').textContent="✨ 100% 回復済み（採取可能）"}
       $('del').style.display='block';$('tc').style.display='flex';
-    }else{$('mt').textContent="新規ピン";$('pn').value="";$('pt').value=firstK;$('del').style.display='none';$('tc').style.display='none'}
+    }else{$('mt').textContent="新規ピン";$('pn').value="";$('pt').value=firstK;$('tinfo').textContent="";$('del').style.display='none';$('tc').style.display='none'}
     $('md-pin').style.display='flex';
   };
   $('can').onclick=()=>$('md-pin').style.display='none';
-  $('sav').onclick=async()=>{const n=$('pn').value||"無題",t=$('pt').value,id=edId||"p_"+Date.now(),dt=edId?{...pins[id],n,t}:{x:tmp.x,y:tmp.y,n,t,r:null};$('md-pin').style.display='none';await db.collection("pins").doc(id).set(dt)};
+  $('sav').onclick=async()=>{const n=$('pn').value||"無題",t=$('pt').value,id=edId||"p_"+Date.now(),dt=edId?{...pins[id],n,t}:{x:tmp.x,y:tmp.y,n,t,r:null,s:null};$('md-pin').style.display='none';await db.collection("pins").doc(id).set(dt)};
   $('del').onclick=async()=>{if(edId){$('md-pin').style.display='none';await db.collection("pins").doc(edId).delete()}};
-  $('st').onclick=async()=>{if(edId){const h=(cats[pins[edId].t]||{h:48}).h;$('md-pin').style.display='none';await db.collection("pins").doc(edId).update({r:Date.now()+h*3600000})}};
-  $('rt').onclick=async()=>{if(edId){$('md-pin').style.display='none';await db.collection("pins").doc(edId).update({r:null})}};
+  $('st').onclick=async()=>{if(edId){const h=(cats[pins[edId].t]||{h:48}).h,now=Date.now();$('md-pin').style.display='none';await db.collection("pins").doc(edId).update({s:now,r:now+h*3600000})}};
+  $('rt').onclick=async()=>{if(edId){$('md-pin').style.display='none';await db.collection("pins").doc(edId).update({s:null,r:null})}};
 
   function renP(){
-    $('pl').innerHTML='';const now=Date.now(),defC=Object.values(cats)[0]||{i:"📍",c:"#3182ce"};
+    $('pl').innerHTML='';const now=Date.now(),defC=Object.values(cats)[0]||{i:"📍",img:"",c:"#3182ce",h:48};
     Object.keys(pins).forEach(id=>{
       const p=pins[id];if(flt[p.t]===false||flt[p.t]===0)return;
       const ci=cats[p.t]||defC,el=document.createElement('div');
-      el.className='pin';el.style.left=p.x+'px';el.style.top=p.y+'px';el.style.transform=`translate(-50%,-100%) scale(${1/sc})`;
-      let th='';if(p.r){const df=p.r-now;th=df>0?`<span class="pt">あと${Math.floor(df/36e5)}時間${Math.floor((df%36e5)/6e4)}分</span>`:`<span class="pt rdy">✨回復完了！</span>`}
-      el.innerHTML=`<div class="pi" style="background:${ci.c}">${ci.i}</div><div class="pl">${p.n}${th}</div>`;
+      let pct=100,isWait=false;
+      if(p.r&&p.r>now){
+        isWait=true;
+        const total=(p.s&&p.r>p.s)?(p.r-p.s):(ci.h*3600000);
+        pct=Math.max(0,Math.min(100,Math.round((1-(p.r-now)/total)*100)));
+      }
+      el.className='pin '+(isWait?'wait':'ready');
+      el.style.left=p.x+'px';el.style.top=p.y+'px';
+      el.style.transform=`translate(-50%,-100%) scale(${1/sc})`;
+      const deg=Math.round(pct*3.6);
+      const ringBg=isWait?`conic-gradient(${ci.c} ${deg}deg, #333 ${deg}deg)`:ci.c;
+      const inner=ci.img?`<img src="${ci.img}">`:ci.i;
+      el.innerHTML=`<div class="ring" style="background:${ringBg}"><div class="pi">${inner}</div></div><div class="pl">${p.n}</div>`;
       el.onclick=e=>{if(!moved){e.stopPropagation();opnP(id)}};$('pl').appendChild(el);
     });
   }
-  setInterval(renP,60000);
+  setInterval(renP,30000);
 })().catch(e=>alert("エラー:"+e.message));
 </script>
 </body>
