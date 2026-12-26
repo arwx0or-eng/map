@@ -62,8 +62,8 @@ body.hide-lbl .pl{display:none}
 </div>
 <div id="mc"><div id="mw"><img id="mi" src="map.jpg" alt="map.jpg"><div id="pl"></div></div></div>
 <div id="zbox">
-  <button id="zi" title="+25%">＋</button>
-  <button id="zo" title="-25%">－</button>
+  <button id="zi" title="+50%">＋</button>
+  <button id="zo" title="-50%">－</button>
 </div>
 
 <div id="md-pin" class="md"><div class="mc">
@@ -145,8 +145,8 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     const nSc=Math.min(Math.max(minSc,sc*factor),10);
     px=cx-(cx-px)*(nSc/sc);py=cy-(cy-py)*(nSc/sc);sc=nSc;upd();
   };
-  $('zi').onclick=()=>zoomCenter(1.25);
-  $('zo').onclick=()=>zoomCenter(0.75);
+  $('zi').onclick=()=>zoomCenter(1.5);
+  $('zo').onclick=()=>zoomCenter(0.5);
 
   const fitMap=()=>{
     const im=$('mi');if(!im.naturalWidth)return;
@@ -252,7 +252,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     }else if(isDrag){const nx=e.clientX-sx,ny=e.clientY-sy;if(Math.hypot(nx-px,ny-py)>5)moved=1;px=nx;py=ny;upd()}
   });
   window.addEventListener('mouseup',async()=>{await endPinDrag();isDrag=0});
-  mc.addEventListener('wheel',e=>{e.preventDefault();const nSc=Math.min(Math.max(minSc,sc*(e.deltaY<0?1.25:0.75)),10);px=e.clientX-(e.clientX-px)*(nSc/sc);py=e.clientY-(e.clientY-py)*(nSc/sc);sc=nSc;upd()},{passive:false});
+  mc.addEventListener('wheel',e=>{e.preventDefault();const nSc=Math.min(Math.max(minSc,sc*(e.deltaY<0?1.5:0.5)),10);px=e.clientX-(e.clientX-px)*(nSc/sc);py=e.clientY-(e.clientY-py)*(nSc/sc);sc=nSc;upd()},{passive:false});
   $('nc-img').onchange=e=>{
     const f=e.target.files[0];if(!f)return;
     const r=new FileReader();r.onload=ev=>{
