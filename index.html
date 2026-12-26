@@ -167,6 +167,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
 
   const mc=$('mc');
   let blockClick=0;
+  let savingPins={};
 
   const endPinDrag=async()=>{
     if(!dragPin)return;
@@ -176,7 +177,13 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     if(el)el.style.zIndex='';
     if(wasMoved){
       blockClick=1;setTimeout(()=>blockClick=0,120);
-      await db.collection("pins").doc(dp.id).update({x:pins[dp.id].x,y:pins[dp.id].y});
+      const nx=pins[dp.id].x,ny=pins[dp.id].y;
+      savingPins[dp.id]={x:nx,y:ny};
+      try{
+        await db.collection("pins").doc(dp.id).update({x:nx,y:ny});
+      }finally{
+        delete savingPins[dp.id];
+      }
     }
   };
 
@@ -370,7 +377,17 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
 
   db.collection("pins").onSnapshot(s=>{
     if(dragPin)return;
-    pins={};s.forEach(d=>pins[d.id]=d.data());renP();
+    const nextPins={};
+    s.forEach(d=>{
+      const data=d.data();
+      if(savingPins[d.id]){
+        data.x=savingPins[d.id].x;
+        data.y=savingPins[d.id].y;
+      }
+      nextPins[d.id]=data;
+    });
+    pins=nextPins;
+    renP();
   });
 
   $('add').onclick=()=>{
