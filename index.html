@@ -8,7 +8,7 @@
 *{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{background:#0d0d0d;color:#fff;overflow:hidden;width:100%;height:100%;position:fixed;inset:0}
 #tb{position:fixed;top:0;left:0;right:0;background:rgba(28,28,28,.96);padding:6px 8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;z-index:20;border-bottom:1px solid #333}
-button,.btn{background:#333;color:#fff;border:1px solid #555;padding:6px 10px;border-radius:6px;font-size:12px;cursor:pointer;font-weight:bold}
+button,.btn{background:#333;color:#fff;border:1px solid #555;padding:6px 9px;border-radius:6px;font-size:12px;cursor:pointer;font-weight:bold}
 button.act{background:#0066cc;border-color:#3399ff}
 button.edt{background:#b45309;border-color:#f59e0b}
 .ed-only{display:none}
@@ -24,8 +24,8 @@ body.is-edit .ed-only{display:inline-block}
 .fbtn{font-size:11px;padding:4px 8px;white-space:nowrap;border-radius:14px;display:flex;align-items:center;gap:4px;flex-shrink:0}.fbtn.off{opacity:.3}
 .fbtn img{width:14px;height:14px;border-radius:50%;object-fit:cover}
 #mc{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#080808;z-index:1}
-#mw{position:absolute;transform-origin:0 0;left:0;top:0;will-change:transform}
-#mi{display:block;max-width:none;pointer-events:none}
+#mw{position:absolute;transform-origin:0 0;left:0;top:0}
+#mi{display:block;max-width:none;pointer-events:none;image-rendering:auto;backface-visibility:visible}
 .pin{position:absolute;transform-origin:50% 100%;cursor:pointer;display:flex;flex-direction:column;align-items:center;z-index:10;transition:filter .2s,opacity .2s}
 .pin.wait{filter:brightness(.55) grayscale(.4);opacity:.85}
 .pin.ready{filter:brightness(1.08);opacity:1}
@@ -36,29 +36,38 @@ body.is-edit .pin{cursor:grab}
 .pi img{width:100%;height:100%;object-fit:cover}
 .pl{background:rgba(15,15,15,.9);color:#fff;font-size:10px;padding:1px 5px;border-radius:4px;white-space:nowrap;margin-top:2px;border:1px solid #555;text-align:center}
 body.hide-lbl .pl{display:none}
+#zbox{position:fixed;right:14px;bottom:20px;display:flex;flex-direction:column;gap:6px;z-index:20}
+#zbox button{width:42px;height:42px;border-radius:50%;font-size:18px;background:rgba(30,30,30,.92);border:1px solid #666;box-shadow:0 3px 8px rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:0}
 .md{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:30;align-items:center;justify-content:center}
-.mc{background:#242424;padding:16px;border-radius:10px;width:92%;max-width:360px;max-height:85vh;overflow-y:auto;display:flex;flex-direction:column;gap:9px;border:1px solid #444}
+.mc{background:#242424;padding:16px;border-radius:10px;width:92%;max-width:360px;max-height:85vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;border:1px solid #444}
 .mc input,.mc select{width:100%;padding:8px;background:#141414;color:#fff;border:1px solid #555;border-radius:6px;font-size:14px}
 .ma{display:flex;gap:8px;justify-content:flex-end;margin-top:4px}
-.crow{display:flex;align-items:center;justify-content:space-between;background:#1a1a1a;padding:7px;border-radius:6px;border:1px solid #333;font-size:12px}
+.acc-hd{background:#2e2e2e;padding:7px 10px;border-radius:6px;font-size:12px;font-weight:bold;cursor:pointer;display:flex;justify-content:space-between;align-items:center;border:1px solid #444}
+.acc-bd{display:none;flex-direction:column;gap:4px;padding:4px 0 4px 8px}
+.acc-bd.open{display:flex}
+.crow{display:flex;align-items:center;justify-content:space-between;background:#1a1a1a;padding:6px 8px;border-radius:6px;border:1px solid #333;font-size:12px;cursor:pointer}
 .crow img{width:20px;height:20px;border-radius:50%;object-fit:cover;vertical-align:middle}
 </style>
 </head>
 <body>
 <div id="tb">
-  <button id="mbtn">🔒 閲覧中</button>
-  <button id="add" class="ed-only">＋ピン追加</button>
-  <button id="cmod" class="ed-only">⚙️ 種類管理</button>
-  <button id="szbtn">ピン:中</button>
+  <button id="mbtn">🔒 閲覧</button>
+  <button id="add" class="ed-only">＋配置</button>
+  <button id="cmod" class="ed-only" title="種類管理">⚙️</button>
+  <button id="bmod" class="ed-only" title="バックアップ">💾</button>
+  <button id="szbtn">サイズ:中</button>
   <button id="rv">全体</button>
   <div id="fb-big"></div>
   <div id="fb-sub"></div>
 </div>
 <div id="mc"><div id="mw"><img id="mi" src="map.jpg" alt="map.jpg"><div id="pl"></div></div></div>
+<div id="zbox">
+  <button id="zi" title="+25%">＋</button>
+  <button id="zo" title="-25%">－</button>
+</div>
 
 <div id="md-pin" class="md"><div class="mc">
   <h3 id="mt">ピン詳細</h3>
-  <input id="pn" placeholder="名前（例：北の栗の木）">
   <select id="p-big"></select>
   <select id="pt"></select>
   <div id="tinfo" style="font-size:13px;color:#ffcc00;text-align:center"></div>
@@ -75,27 +84,36 @@ body.hide-lbl .pl{display:none}
 
 <div id="md-cat" class="md"><div class="mc">
   <h3>種類管理（大括り・小括り）</h3>
-  <div style="font-size:12px;color:#aaa">① 大カテゴリ追加（例：特産品、鉱石）</div>
+  <div style="font-size:11px;color:#aaa">① 大カテゴリ追加</div>
   <div style="display:flex;gap:6px">
-    <input id="nb-n" placeholder="大カテゴリ名">
+    <input id="nb-n" placeholder="大カテゴリ名（例：特産品）">
     <button type="button" id="nb-add" style="background:#0066cc;white-space:nowrap">＋大追加</button>
   </div>
   <div id="b-list" style="display:flex;flex-wrap:wrap;gap:5px"></div>
-  <div style="font-size:12px;color:#aaa;border-top:1px solid #444;padding-top:8px">② 小カテゴリ追加（例：栗、鉄鉱石）</div>
+  <div id="sub-form-title" style="font-size:11px;color:#aaa;border-top:1px solid #444;padding-top:6px">② 小カテゴリ追加（一覧タップで編集）</div>
   <select id="nc-b"></select>
   <div style="display:flex;gap:6px;align-items:center">
     <input id="nc-i" value="📍" style="width:44px;text-align:center">
     <label class="btn" style="padding:8px;font-size:12px;white-space:nowrap">画像選択<input type="file" id="nc-img" accept="image/*" style="display:none"></label>
     <input id="nc-n" placeholder="小カテゴリ名（例：栗）">
   </div>
-  <div id="img-prev" style="font-size:12px;color:#00ff88;display:none">✅ 画像アイコン選択済み</div>
+  <div id="img-prev" style="font-size:11px;color:#00ff88;display:none">✅ 画像アイコン設定済み</div>
   <div style="display:flex;gap:6px;align-items:center">
     <input type="color" id="nc-c" value="#e53e3e" style="width:44px;height:36px;padding:2px">
     <input type="number" id="nc-h" value="48" placeholder="回復(h)">
     <button type="button" id="nc-add" style="background:#28a745;white-space:nowrap">＋小追加</button>
+    <button type="button" id="nc-rst" style="display:none;padding:8px">取消</button>
   </div>
   <div id="c-list" style="display:flex;flex-direction:column;gap:5px;margin-top:4px"></div>
   <div class="ma"><button type="button" id="c-can">閉じる</button></div>
+</div></div>
+
+<div id="md-bk" class="md"><div class="mc">
+  <h3>データバックアップ・復元</h3>
+  <div style="font-size:12px;color:#ccc">全ピン・種類設定のバックアップ保存と復元ができます。</div>
+  <button type="button" id="bk-dl" style="background:#0066cc">📥 バックアップファイルを保存</button>
+  <label class="btn" style="text-align:center;background:#28a745">📤 バックアップファイルから復元<input type="file" id="bk-ul" accept=".json" style="display:none"></label>
+  <div class="ma"><button type="button" id="bk-can">閉じる</button></div>
 </div></div>
 <script>
 const c2s=a=>String.fromCharCode(...a),cdn=c2s([104,116,116,112,115,58,47,47,119,119,119,46,103,115,116,97,116,105,99,46,99,111,109,47,102,105,114,101,98,97,115,101,106,115,47,49,48,46,56,46,48,47]);
@@ -104,38 +122,53 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   await ldJs('firebase-app-compat.js');await ldJs('firebase-firestore-compat.js');
   firebase.initializeApp({apiKey:"AIzaSyDjIPswV3lLIjt2mg1l3jKMzXSrrZL2pmo",authDomain:"mapping-20c1e."+c2s([102,105,114,101,98,97,115,101,97,112,112,46,99,111,109]),projectId:"mapping-20c1e",storageBucket:"mapping-20c1e."+c2s([102,105,114,101,98,97,115,101,115,116,111,114,97,103,101,46,97,112,112]),messagingSenderId:"152351478760",appId:"1:152351478760:web:22e72005210ee9a49aca5d"});
   const db=firebase.firestore(),$=id=>document.getElementById(id);
-  let bigs={b1:"特産品",b2:"鉱石・宝箱"};
-  let cats={c1:{b:"b1",n:"栗",i:"🌰",img:"",c:"#d69e2e",h:48},c2:{b:"b2",n:"鉄鉱石",i:"⛏️",img:"",c:"#e53e3e",h:48}};
-  let pins={},flt={},expBig=null,isEdit=0,addM=0,edId=null,tmp={x:0,y:0},selImg="";
-  let sc=1,fitSc=1,px=0,py=0,isDrag=0,moved=0,sx=0,sy=0,pDist=0,pMid={x:0,y:0},iSc=1,iPos={x:0,y:0};
+  let bigs={},cats={},pins={},flt={},expBig=null,accOpen={},isEdit=0,addM=0,rapidCat=null,edId=null,edCatId=null,selImg="";
+  let sc=1,fitSc=1,minSc=0.2,px=0,py=0,isDrag=0,moved=0,sx=0,sy=0,pDist=0,pMid={x:0,y:0},iSc=1,iPos={x:0,y:0};
   let dragPin=null,psx=0,psy=0,pinSizes=[0.7,1.0,1.35],szIdx=1,szNames=["小","中","大"];
 
+  const clampPos=()=>{
+    const im=$('mi');if(!im.naturalWidth)return;
+    const vw=window.innerWidth,vh=window.innerHeight,w=im.naturalWidth*sc,h=im.naturalHeight*sc;
+    const padX=vw*0.35,padY=vh*0.35;
+    px=Math.min(Math.max(px,vw-w-padX),padX);
+    py=Math.min(Math.max(py,vh-h-padY),padY);
+  };
   const upd=()=>{
-    $('mw').style.transform=`translate3d(${px}px,${py}px,0) scale(${sc})`;
+    clampPos();
+    $('mw').style.transform=`translate(${px}px,${py}px) scale(${sc})`;
     const pScale=Math.pow(1/sc,0.58)*pinSizes[szIdx];
     document.querySelectorAll('.pin').forEach(e=>e.style.transform=`translate(-50%,-100%) scale(${pScale})`);
     document.body.classList.toggle('hide-lbl',sc<fitSc*1.35);
   };
+  const zoomCenter=factor=>{
+    const cx=window.innerWidth/2,cy=window.innerHeight/2;
+    const nSc=Math.min(Math.max(minSc,sc*factor),10);
+    px=cx-(cx-px)*(nSc/sc);py=cy-(cy-py)*(nSc/sc);sc=nSc;upd();
+  };
+  $('zi').onclick=()=>zoomCenter(1.25);
+  $('zo').onclick=()=>zoomCenter(0.75);
+
   const fitMap=()=>{
     const im=$('mi');if(!im.naturalWidth)return;
     const tbH=$('tb').offsetHeight||65,vw=window.innerWidth,vh=window.innerHeight-tbH;
     fitSc=Math.min(vw/im.naturalWidth,vh/im.naturalHeight);
+    minSc=fitSc*0.92;
     sc=fitSc;px=(vw-im.naturalWidth*sc)/2;py=tbH+(vh-im.naturalHeight*sc)/2;upd();
   };
   $('mi').onload=fitMap;$('rv').onclick=fitMap;if($('mi').complete)fitMap();
 
-  $('szbtn').onclick=()=>{szIdx=(szIdx+1)%3;$('szbtn').textContent="ピン:"+szNames[szIdx];upd()};
+  $('szbtn').onclick=()=>{szIdx=(szIdx+1)%3;$('szbtn').textContent="サイズ:"+szNames[szIdx];upd()};
+  const stopAdd=()=>{addM=0;rapidCat=null;$('add').classList.remove('act');$('add').textContent="＋配置"};
   $('mbtn').onclick=()=>{
-    isEdit=!isEdit;addM=0;$('add').classList.remove('act');$('add').textContent="＋ピン追加";
+    isEdit=!isEdit;stopAdd();
     document.body.classList.toggle('is-edit',isEdit);$('mbtn').classList.toggle('edt',isEdit);
-    $('mbtn').textContent=isEdit?"✏️ 編集中":"🔒 閲覧中";
+    $('mbtn').textContent=isEdit?"✏️ 編集":"🔒 閲覧";
   };
-
   const mc=$('mc');
   mc.addEventListener('touchstart',e=>{
     if(e.touches.length===1){
       const t=e.touches[0];
-      if(isEdit&&t.target.closest('.pin')){const id=t.target.closest('.pin').dataset.id;dragPin={id,ox:pins[id].x,oy:pins[id].y};psx=t.clientX;psy=t.clientY;moved=0;return}
+      if(isEdit&&!addM&&t.target.closest('.pin')){const id=t.target.closest('.pin').dataset.id;dragPin={id,ox:pins[id].x,oy:pins[id].y};psx=t.clientX;psy=t.clientY;moved=0;return}
       isDrag=1;moved=0;sx=t.clientX-px;sy=t.clientY-py;
     }else if(e.touches.length===2){
       isDrag=0;dragPin=null;moved=1;const t1=e.touches[0],t2=e.touches[1];
@@ -155,7 +188,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       }else if(isDrag){const nx=t.clientX-sx,ny=t.clientY-sy;if(Math.hypot(nx-px,ny-py)>5)moved=1;px=nx;py=ny;upd()}
     }else if(e.touches.length===2){
       const t1=e.touches[0],t2=e.touches[1],nDist=Math.hypot(t1.clientX-t2.clientX,t1.clientY-t2.clientY);
-      const nMid={x:(t1.clientX+t2.clientX)/2,y:(t1.clientY+t2.clientY)/2},nSc=Math.min(Math.max(fitSc*0.6,iSc*(nDist/pDist)),10);
+      const nMid={x:(t1.clientX+t2.clientX)/2,y:(t1.clientY+t2.clientY)/2},nSc=Math.min(Math.max(minSc,iSc*(nDist/pDist)),10);
       const r=nSc/iSc;px=nMid.x-(pMid.x-iPos.x)*r;py=nMid.y-(pMid.y-iPos.y)*r;sc=nSc;upd();
     }
   },{passive:false});
@@ -163,7 +196,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   mc.addEventListener('touchend',async()=>{if(dragPin){const dp=dragPin;dragPin=null;if(moved)await db.collection("pins").doc(dp.id).update({x:pins[dp.id].x,y:pins[dp.id].y})}isDrag=0});
   mc.addEventListener('mousedown',e=>{
     const pEl=e.target.closest('.pin');
-    if(isEdit&&pEl){const id=pEl.dataset.id;dragPin={id,ox:pins[id].x,oy:pins[id].y};psx=e.clientX;psy=e.clientY;moved=0;return}
+    if(isEdit&&!addM&&pEl){const id=pEl.dataset.id;dragPin={id,ox:pins[id].x,oy:pins[id].y};psx=e.clientX;psy=e.clientY;moved=0;return}
     if(!pEl){isDrag=1;moved=0;sx=e.clientX-px;sy=e.clientY-py}
   });
   window.addEventListener('mousemove',e=>{
@@ -174,7 +207,8 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     }else if(isDrag){const nx=e.clientX-sx,ny=e.clientY-sy;if(Math.hypot(nx-px,ny-py)>4)moved=1;px=nx;py=ny;upd()}
   });
   window.addEventListener('mouseup',async()=>{if(dragPin){const dp=dragPin;dragPin=null;if(moved)await db.collection("pins").doc(dp.id).update({x:pins[dp.id].x,y:pins[dp.id].y})}isDrag=0});
-  mc.addEventListener('wheel',e=>{e.preventDefault();const nSc=Math.min(Math.max(fitSc*0.6,sc*(e.deltaY<0?1.2:0.83)),10);px=e.clientX-(e.clientX-px)*(nSc/sc);py=e.clientY-(e.clientY-py)*(nSc/sc);sc=nSc;upd()},{passive:false});
+  mc.addEventListener('wheel',e=>{e.preventDefault();const nSc=Math.min(Math.max(minSc,sc*(e.deltaY<0?1.25:0.75)),10);px=e.clientX-(e.clientX-px)*(nSc/sc);py=e.clientY-(e.clientY-py)*(nSc/sc);sc=nSc;upd()},{passive:false});
+
   $('nc-img').onchange=e=>{
     const f=e.target.files[0];if(!f)return;
     const r=new FileReader();r.onload=ev=>{
@@ -186,11 +220,27 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       };im.src=ev.target.result;
     };r.readAsDataURL(f);
   };
+  const resetCatForm=()=>{
+    edCatId=null;selImg="";$('nc-n').value='';$('nc-i').value='📍';$('nc-c').value='#e53e3e';$('nc-h').value='48';
+    $('img-prev').style.display='none';$('nc-rst').style.display='none';
+    $('nc-add').textContent='＋小追加';$('sub-form-title').textContent='② 小カテゴリ追加（一覧タップで編集）';
+  };
+  $('nc-rst').onclick=resetCatForm;
+
+  const startEditCat=ck=>{
+    const c=cats[ck];if(!c)return;
+    edCatId=ck;selImg=c.img||"";
+    $('nc-b').value=bigs[c.b]?c.b:(Object.keys(bigs)[0]||"");
+    $('nc-i').value=c.i||"📍";$('nc-n').value=c.n;$('nc-c').value=c.c||"#e53e3e";$('nc-h').value=c.h||48;
+    $('img-prev').style.display=selImg?'block':'none';
+    $('nc-rst').style.display='inline-block';$('nc-add').textContent='💾 更新保存';
+    $('sub-form-title').textContent=`✏️「${c.n}」を編集中`;
+  };
 
   const fillSubSel=(bId,selC)=>{
     $('pt').innerHTML='';
-    Object.keys(cats).filter(k=>(cats[k].b||Object.keys(bigs)[0])===bId).forEach(k=>{
-      const c=cats[k],o=document.createElement('option');o.value=k;o.textContent=`${c.i} ${c.n} (${c.h}h)`;$('pt').appendChild(o);
+    Object.keys(cats).filter(k=>(cats[k].b||(Object.keys(bigs)[0]||""))===bId).forEach(k=>{
+      const c=cats[k],o=document.createElement('option');o.value=k;o.textContent=`${c.i} ${c.n}`;$('pt').appendChild(o);
     });
     if(selC)$('pt').value=selC;
   };
@@ -204,7 +254,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       const o2=document.createElement('option');o2.value=bk;o2.textContent=bigs[bk];$('p-big').appendChild(o2);
       const chip=document.createElement('span');chip.style.cssText='background:#333;padding:3px 8px;border-radius:10px;font-size:11px;display:flex;align-items:center;gap:4px';
       chip.innerHTML=`${bigs[bk]}`;
-      if(bKeys.length>1){const x=document.createElement('b');x.textContent='×';x.style.color='#f66';x.onclick=async()=>{if(confirm(`大カテゴリ「${bigs[bk]}」を削除？`))await db.collection("settings").doc("bigs_v1").update({[bk]:firebase.firestore.FieldValue.delete()})};chip.appendChild(x)}
+      const x=document.createElement('b');x.textContent='×';x.style.color='#f66';x.onclick=async()=>{if(confirm(`大カテゴリ「${bigs[bk]}」を削除？`))await db.collection("settings").doc("bigs_v1").update({[bk]:firebase.firestore.FieldValue.delete()})};chip.appendChild(x);
       $('b-list').appendChild(chip);
 
       const subKeys=Object.keys(cats).filter(ck=>(cats[ck].b||bKeys[0])===bk);
@@ -216,6 +266,21 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       const arr=document.createElement('button');arr.className=(expBig===bk?'exp':'');arr.textContent=expBig===bk?'▲':'▼';
       arr.onclick=()=>{expBig=(expBig===bk)?null:bk;bUI()};
       grp.appendChild(lbl);grp.appendChild(arr);$('fb-big').appendChild(grp);
+
+      const hd=document.createElement('div');hd.className='acc-hd';
+      hd.innerHTML=`<span>${bigs[bk]} (${subKeys.length})</span><span>${accOpen[bk]?'▲':'▼'}</span>`;
+      const bd=document.createElement('div');bd.className='acc-bd'+(accOpen[bk]?' open':'');
+      hd.onclick=()=>{accOpen[bk]=!accOpen[bk];bUI()};
+      subKeys.forEach(ck=>{
+        const c=cats[ck],iconHtml=c.img?`<img src="${c.img}">`:c.i;
+        const row=document.createElement('div');row.className='crow';
+        row.innerHTML=`<span><b style="color:${c.c}">●</b> ${iconHtml} ${c.n} (${c.h}h)</span>`;
+        row.onclick=()=>startEditCat(ck);
+        const dbn=document.createElement('button');dbn.textContent='削除';dbn.style.cssText='background:#dc3545;padding:3px 7px;font-size:11px';
+        dbn.onclick=async e=>{e.stopPropagation();if(confirm(`「${c.n}」を削除？`)){if(edCatId===ck)resetCatForm();await db.collection("settings").doc("cats_v4").update({[ck]:firebase.firestore.FieldValue.delete()})}};
+        row.appendChild(dbn);bd.appendChild(row);
+      });
+      $('c-list').appendChild(hd);$('c-list').appendChild(bd);
     });
 
     $('fb-sub').classList.toggle('open',!!expBig&&!!bigs[expBig]);
@@ -226,71 +291,107 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
         b.onclick=()=>{flt[ck]=!flt[ck];bUI();renP()};$('fb-sub').appendChild(b);
       });
     }
-
-    Object.keys(cats).forEach(k=>{
-      const c=cats[k],bName=bigs[c.b]||bigs[bKeys[0]]||"",iconHtml=c.img?`<img src="${c.img}">`:c.i;
-      const row=document.createElement('div');row.className='crow';
-      row.innerHTML=`<span>[${bName}] <b style="color:${c.c}">●</b> ${iconHtml} ${c.n} (${c.h}h)</span>`;
-      const dbn=document.createElement('button');dbn.textContent='削除';dbn.style.cssText='background:#dc3545;padding:3px 7px;font-size:11px';
-      dbn.onclick=async()=>{if(Object.keys(cats).length>1&&confirm(`「${c.n}」を削除？`))await db.collection("settings").doc("cats_v4").update({[k]:firebase.firestore.FieldValue.delete()})};
-      row.appendChild(dbn);$('c-list').appendChild(row);
-    });
   };
+  db.collection("settings").doc("bigs_v1").onSnapshot(d=>{bigs=d.exists?d.data():{};bUI()});
+  db.collection("settings").doc("cats_v4").onSnapshot(d=>{cats=d.exists?d.data():{};bUI();renP()});
 
-  db.collection("settings").doc("bigs_v1").onSnapshot(d=>{if(d.exists&&Object.keys(d.data()).length)bigs=d.data();bUI()});
-  db.collection("settings").doc("cats_v4").onSnapshot(d=>{if(d.exists&&Object.keys(d.data()).length)cats=d.data();bUI();renP()});
-
-  $('cmod').onclick=()=>{selImg="";$('img-prev').style.display='none';bUI();$('md-cat').style.display='flex'};
+  $('cmod').onclick=()=>{resetCatForm();bUI();$('md-cat').style.display='flex'};
   $('c-can').onclick=()=>$('md-cat').style.display='none';
   $('nb-add').onclick=async()=>{const n=$('nb-n').value.trim();if(!n)return;$('nb-n').value='';await db.collection("settings").doc("bigs_v1").set({["b_"+Date.now()]:n},{merge:true})};
   $('nc-add').onclick=async()=>{
-    const n=$('nc-n').value.trim(),b=$('nc-b').value;if(!n||!b)return alert("小カテゴリ名を入力");
+    if(!Object.keys(bigs).length)return alert("先に①で大カテゴリを追加してください");
+    const n=$('nc-n').value.trim(),b=$('nc-b').value;if(!n||!b)return alert("小カテゴリ名を入力してください");
     const i=$('nc-i').value.trim()||"📍",c=$('nc-c').value,h=Math.max(1,parseInt($('nc-h').value)||48);
-    $('nc-n').value='';$('img-prev').style.display='none';const data={b,n,i,img:selImg,c,h};selImg="";
-    await db.collection("settings").doc("cats_v4").set({["c_"+Date.now()]:data},{merge:true});
+    const targetId=edCatId||("c_"+Date.now());
+    const data={b,n,i,img:selImg,c,h};resetCatForm();
+    await db.collection("settings").doc("cats_v4").set({[targetId]:data},{merge:true});
+  };
+
+  $('bmod').onclick=()=>{$('md-bk').style.display='flex'};
+  $('bk-can').onclick=()=>$('md-bk').style.display='none';
+  $('bk-dl').onclick=()=>{
+    const blob=new Blob([JSON.stringify({bigs,cats,pins})],{type:"application/json"});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);
+    a.download=`map_backup_${new Date().toISOString().slice(0,10)}.json`;a.click();
+  };
+  $('bk-ul').onchange=e=>{
+    const f=e.target.files[0];if(!f)return;
+    const r=new FileReader();r.onload=async ev=>{
+      try{
+        const d=JSON.parse(ev.target.result);
+        if(!d.bigs||!d.cats||!d.pins)return alert("無効なバックアップファイルです");
+        if(!confirm("現在のデータを上書きして復元しますか？"))return;
+        await db.collection("settings").doc("bigs_v1").set(d.bigs);
+        await db.collection("settings").doc("cats_v4").set(d.cats);
+        const batch=db.batch();
+        Object.keys(pins).forEach(k=>batch.delete(db.collection("pins").doc(k)));
+        Object.keys(d.pins).forEach(k=>batch.set(db.collection("pins").doc(k),d.pins[k]));
+        await batch.commit();
+        $('md-bk').style.display='none';alert("復元が完了しました！");
+      }catch(err){alert("復元エラー:"+err.message)}
+    };r.readAsText(f);e.target.value='';
   };
 
   db.collection("pins").onSnapshot(s=>{pins={};s.forEach(d=>pins[d.id]=d.data());renP()});
-  $('add').onclick=()=>{addM=!addM;$('add').classList.toggle('act',addM);$('add').textContent=addM?"地図をタップ！":"＋ピン追加"};
-  mc.addEventListener('click',e=>{
-    if(moved||!isEdit||!addM||e.target.closest('.pin'))return;
-    tmp={x:Math.round((e.clientX-px)/sc),y:Math.round((e.clientY-py)/sc)};
-    opnP(null);addM=0;$('add').classList.remove('act');$('add').textContent="＋ピン追加";
+
+  $('add').onclick=()=>{
+    if(addM){stopAdd();return}
+    if(!Object.keys(bigs).length||!Object.keys(cats).length)return alert("先に⚙️から大カテゴリと小カテゴリを作成してください");
+    edId=null;const bKeys=Object.keys(bigs);
+    $('mt').textContent="連続配置する種類を選択";
+    $('p-big').disabled=false;$('pt').disabled=false;
+    $('p-big').value=bKeys[0];fillSubSel(bKeys[0]);
+    $('tinfo').textContent="保存後、地図タップで連続配置できます";
+    $('tc').style.display='none';$('sav').textContent="連続配置開始";
+    $('md-pin').style.display='flex';
+  };
+
+  mc.addEventListener('click',async e=>{
+    if(moved||!isEdit||!addM||!rapidCat||e.target.closest('.pin'))return;
+    const x=Math.round((e.clientX-px)/sc),y=Math.round((e.clientY-py)/sc);
+    const n=(cats[rapidCat]||{n:"ピン"}).n,id="p_"+Date.now();
+    await db.collection("pins").doc(id).set({x,y,n,t:rapidCat,r:null,s:null});
   });
 
   const opnP=id=>{
     edId=id;const bKeys=Object.keys(bigs),cKeys=Object.keys(cats);
-    $('pn').disabled=!isEdit;$('p-big').disabled=!isEdit;$('pt').disabled=!isEdit;
-    if(id&&pins[id]){
-      const p=pins[id],c=cats[p.t]||cats[cKeys[0]],bId=bigs[c.b]?c.b:bKeys[0];
-      $('mt').textContent=isEdit?"ピン編集":"ピン詳細";$('pn').value=p.n;$('p-big').value=bId;fillSubSel(bId,cats[p.t]?p.t:cKeys[0]);
-      $('st').textContent=`⏱️ 採取完了（${c.h}時間開始）`;
-      if(p.r&&p.r>Date.now()){const df=p.r-Date.now();$('tinfo').textContent=`回復まで あと ${Math.floor(df/36e5)}時間${Math.floor((df%36e5)/6e4)}分`}
-      else{$('tinfo').textContent="✨ 100% 回復済み（採取可能）"}
-      $('tc').style.display='flex';
-    }else{$('mt').textContent="新規ピン";$('pn').value="";$('p-big').value=bKeys[0];fillSubSel(bKeys[0]);$('tinfo').textContent="";$('tc').style.display='none'}
-    $('md-pin').style.display='flex';
+    $('p-big').disabled=!isEdit;$('pt').disabled=!isEdit;$('sav').textContent="保存";
+    const p=pins[id],c=cats[p.t]||{b:bKeys[0]||"",n:p.n||"ピン",i:"📍",img:"",c:"#3182ce",h:48},bId=bigs[c.b]?c.b:(bKeys[0]||"");
+    $('mt').textContent=isEdit?"ピン編集":c.n;$('p-big').value=bId;fillSubSel(bId,cats[p.t]?p.t:(cKeys[0]||""));
+    $('st').textContent=`⏱️ 採取完了（タイマー開始）`;
+    if(p.r&&p.r>Date.now()){const df=p.r-Date.now();$('tinfo').textContent=`回復まで あと ${Math.floor(df/36e5)}時間${Math.floor((df%36e5)/6e4)}分`}
+    else{$('tinfo').textContent="✨ 100% 回復済み（採取可能）"}
+    $('tc').style.display='flex';$('md-pin').style.display='flex';
   };
-  $('can').onclick=()=>$('md-pin').style.display='none';
-  $('sav').onclick=async()=>{const n=$('pn').value||"無題",t=$('pt').value,id=edId||"p_"+Date.now(),dt=edId?{...pins[id],n,t}:{x:tmp.x,y:tmp.y,n,t,r:null,s:null};$('md-pin').style.display='none';await db.collection("pins").doc(id).set(dt)};
+  $('can').onclick=()=>{$('md-pin').style.display='none'};
+  $('sav').onclick=async()=>{
+    const t=$('pt').value;if(!t)return alert("小カテゴリを選択してください");
+    const n=(cats[t]||{n:"ピン"}).n;
+    $('md-pin').style.display='none';
+    if(!edId){
+      addM=1;rapidCat=t;$('add').classList.add('act');$('add').textContent=`配置終了(${n})`;
+      return;
+    }
+    await db.collection("pins").doc(edId).update({n,t});
+  };
   $('del').onclick=async()=>{if(edId){$('md-pin').style.display='none';await db.collection("pins").doc(edId).delete()}};
   $('st').onclick=async()=>{if(edId){const h=(cats[pins[edId].t]||{h:48}).h,now=Date.now();$('md-pin').style.display='none';await db.collection("pins").doc(edId).update({s:now,r:now+h*3600000})}};
   $('rt').onclick=async()=>{if(edId){$('md-pin').style.display='none';await db.collection("pins").doc(edId).update({s:null,r:null})}};
 
   function renP(){
-    $('pl').innerHTML='';const now=Date.now(),defC=Object.values(cats)[0]||{i:"📍",img:"",c:"#3182ce",h:48};
+    $('pl').innerHTML='';const now=Date.now(),defC={i:"📍",img:"",c:"#3182ce",h:48};
     const pScale=Math.pow(1/sc,0.58)*pinSizes[szIdx];
     Object.keys(pins).forEach(id=>{
       const p=pins[id];if(flt[p.t]===false||flt[p.t]===0)return;
-      const ci=cats[p.t]||defC,el=document.createElement('div');
+      const ci=cats[p.t]||{...defC,n:p.n||"ピン"},el=document.createElement('div');
       let pct=100,isWait=false;
       if(p.r&&p.r>now){isWait=true;const total=(p.s&&p.r>p.s)?(p.r-p.s):(ci.h*3600000);pct=Math.max(0,Math.min(100,Math.round((1-(p.r-now)/total)*100)))}
       el.className='pin '+(isWait?'wait':'ready');el.dataset.id=id;
       el.style.left=p.x+'px';el.style.top=p.y+'px';el.style.transform=`translate(-50%,-100%) scale(${pScale})`;
       const deg=Math.round(pct*3.6),ringBg=isWait?`conic-gradient(${ci.c} ${deg}deg, #333 ${deg}deg)`:ci.c;
       const inner=ci.img?`<img src="${ci.img}">`:ci.i;
-      el.innerHTML=`<div class="ring" style="background:${ringBg}"><div class="pi">${inner}</div></div><div class="pl">${p.n}</div>`;
-      el.onclick=e=>{if(!moved){e.stopPropagation();opnP(id)}};$('pl').appendChild(el);
+      el.innerHTML=`<div class="ring" style="background:${ringBg}"><div class="pi">${inner}</div></div><div class="pl">${ci.n}</div>`;
+      el.onclick=e=>{if(!moved&&!addM){e.stopPropagation();opnP(id)}};$('pl').appendChild(el);
     });
   }
   setInterval(renP,30000);
