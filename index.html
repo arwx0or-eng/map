@@ -114,6 +114,7 @@ body.is-edit .pin{cursor:grab}
   <label class="btn" style="text-align:center;background:#28a745">📤 バックアップファイルから復元<input type="file" id="bk-ul" accept=".json" style="display:none"></label>
   <div class="ma"><button type="button" id="bk-can">閉じる</button></div>
 </div></div>
+
 <script>
 const c2s=a=>String.fromCharCode(...a),cdn=c2s([104,116,116,112,115,58,47,47,119,119,119,46,103,115,116,97,116,105,99,46,99,111,109,47,102,105,114,101,98,97,115,101,106,115,47,49,48,46,56,46,48,47]);
 const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.src=cdn+f;s.onload=ok;s.onerror=ng;document.head.appendChild(s)});
@@ -123,7 +124,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   const db=firebase.firestore(),$=id=>document.getElementById(id);
   let bigs={},cats={},pins={},flt={},expBig=null,accOpen={},isEdit=0,addM=0,rapidCat=null,edId=null,edCatId=null,selImg="";
   let sc=1,fitSc=1,minSc=0.2,px=0,py=0,isDrag=0,moved=0,sx=0,sy=0,pDist=0,pMid={x:0,y:0},iSc=1,iPos={x:0,y:0};
-  let dragPin=null,psx=0,psy=0,pinSizes=[0.7,1.0,1.35],szIdx=1,szNames=["小","中","大"];
+  let dragPin=null,tapPin=null,psx=0,psy=0,pinSizes=[0.7,1.0,1.35],szIdx=1,szNames=["小","中","大"];
 
   const clampPos=()=>{
     const im=$('mi');if(!im.naturalWidth)return;
@@ -174,7 +175,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     const el=document.querySelector(`.pin[data-id="${dp.id}"]`);
     if(el)el.style.zIndex='';
     if(wasMoved){
-      blockClick=1;setTimeout(()=>blockClick=0,120);
+      blockClick=1;setTimeout(()=>blockClick=0,180);
       const nx=pins[dp.id].x,ny=pins[dp.id].y;
       savingPins[dp.id]={x:nx,y:ny};
       try{
@@ -188,6 +189,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   mc.addEventListener('touchstart',e=>{
     if(e.touches.length===1){
       const t=e.touches[0],pEl=t.target.closest('.pin');
+      tapPin=pEl?{id:pEl.dataset.id,x:t.clientX,y:t.clientY}:null;
       if(isEdit&&pEl){
         e.stopPropagation();
         const id=pEl.dataset.id;
@@ -197,7 +199,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       }
       isDrag=1;moved=0;sx=t.clientX-px;sy=t.clientY-py;
     }else if(e.touches.length===2){
-      isDrag=0;dragPin=null;moved=1;const t1=e.touches[0],t2=e.touches[1];
+      isDrag=0;dragPin=null;tapPin=null;moved=1;const t1=e.touches[0],t2=e.touches[1];
       pDist=Math.hypot(t1.clientX-t2.clientX,t1.clientY-t2.clientY);
       pMid={x:(t1.clientX+t2.clientX)/2,y:(t1.clientY+t2.clientY)/2};iSc=sc;iPos={x:px,y:py};
     }
@@ -207,16 +209,17 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     e.preventDefault();
     if(e.touches.length===1){
       const t=e.touches[0];
+      if(tapPin&&Math.hypot(t.clientX-tapPin.x,t.clientY-tapPin.y)>12)tapPin=null;
       if(dragPin){
         e.stopPropagation();
-        if(Math.hypot(t.clientX-psx,t.clientY-psy)>5)moved=1;
+        if(Math.hypot(t.clientX-psx,t.clientY-psy)>6)moved=1;
         if(moved){
           pins[dragPin.id].x=Math.round(dragPin.ox+(t.clientX-psx)/sc);
           pins[dragPin.id].y=Math.round(dragPin.oy+(t.clientY-psy)/sc);
           const el=document.querySelector(`.pin[data-id="${dragPin.id}"]`);
           if(el){el.style.left=pins[dragPin.id].x+'px';el.style.top=pins[dragPin.id].y+'px'}
         }
-      }else if(isDrag){const nx=t.clientX-sx,ny=t.clientY-sy;if(Math.hypot(nx-px,ny-py)>5)moved=1;px=nx;py=ny;upd()}
+      }else if(isDrag){const nx=t.clientX-sx,ny=t.clientY-sy;if(Math.hypot(nx-px,ny-py)>10)moved=1;px=nx;py=ny;upd()}
     }else if(e.touches.length===2){
       const t1=e.touches[0],t2=e.touches[1],nDist=Math.hypot(t1.clientX-t2.clientX,t1.clientY-t2.clientY);
       const nMid={x:(t1.clientX+t2.clientX)/2,y:(t1.clientY+t2.clientY)/2},nSc=Math.min(Math.max(minSc,iSc*(nDist/pDist)),10);
@@ -224,11 +227,21 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     }
   },{passive:false});
 
-  mc.addEventListener('touchend',async e=>{if(dragPin)e.stopPropagation();await endPinDrag();isDrag=0});
-  mc.addEventListener('touchcancel',()=>{dragPin=null;isDrag=0});
+  mc.addEventListener('touchend',async e=>{
+    const tp=tapPin;tapPin=null;
+    if(dragPin)e.stopPropagation();
+    await endPinDrag();
+    isDrag=0;
+    if(tp&&!addM&&!blockClick){
+      blockClick=1;setTimeout(()=>blockClick=0,250);
+      opnP(tp.id);
+    }
+  });
+  mc.addEventListener('touchcancel',()=>{dragPin=null;tapPin=null;isDrag=0});
 
   mc.addEventListener('mousedown',e=>{
     const pEl=e.target.closest('.pin');
+    tapPin=pEl?{id:pEl.dataset.id,x:e.clientX,y:e.clientY}:null;
     if(isEdit&&pEl){
       e.stopPropagation();
       const id=pEl.dataset.id;
@@ -239,18 +252,28 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     if(!pEl){isDrag=1;moved=0;sx=e.clientX-px;sy=e.clientY-py}
   });
   window.addEventListener('mousemove',e=>{
+    if(tapPin&&Math.hypot(e.clientX-tapPin.x,e.clientY-tapPin.y)>8)tapPin=null;
     if(dragPin){
-      if(Math.hypot(e.clientX-psx,e.clientY-psy)>5)moved=1;
+      if(Math.hypot(e.clientX-psx,e.clientY-psy)>6)moved=1;
       if(moved){
         pins[dragPin.id].x=Math.round(dragPin.ox+(e.clientX-psx)/sc);
         pins[dragPin.id].y=Math.round(dragPin.oy+(e.clientY-psy)/sc);
         const el=document.querySelector(`.pin[data-id="${dragPin.id}"]`);
         if(el){el.style.left=pins[dragPin.id].x+'px';el.style.top=pins[dragPin.id].y+'px'}
       }
-    }else if(isDrag){const nx=e.clientX-sx,ny=e.clientY-sy;if(Math.hypot(nx-px,ny-py)>5)moved=1;px=nx;py=ny;upd()}
+    }else if(isDrag){const nx=e.clientX-sx,ny=e.clientY-sy;if(Math.hypot(nx-px,ny-py)>6)moved=1;px=nx;py=ny;upd()}
   });
-  window.addEventListener('mouseup',async()=>{await endPinDrag();isDrag=0});
+  window.addEventListener('mouseup',async()=>{
+    const tp=tapPin;tapPin=null;
+    await endPinDrag();
+    isDrag=0;
+    if(tp&&!addM&&!blockClick){
+      blockClick=1;setTimeout(()=>blockClick=0,250);
+      opnP(tp.id);
+    }
+  });
   mc.addEventListener('wheel',e=>{e.preventDefault();const nSc=Math.min(Math.max(minSc,sc*(e.deltaY<0?1.5:0.5)),10);px=e.clientX-(e.clientX-px)*(nSc/sc);py=e.clientY-(e.clientY-py)*(nSc/sc);sc=nSc;upd()},{passive:false});
+
   $('nc-img').onchange=e=>{
     const f=e.target.files[0];if(!f)return;
     const r=new FileReader();r.onload=ev=>{
@@ -336,6 +359,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   };
   db.collection("settings").doc("bigs_v1").onSnapshot(d=>{bigs=d.exists?d.data():{};bUI()});
   db.collection("settings").doc("cats_v4").onSnapshot(d=>{cats=d.exists?d.data():{};bUI();renP()});
+
   $('cmod').onclick=()=>{resetCatForm();bUI();$('md-cat').style.display='flex'};
   $('c-can').onclick=()=>$('md-cat').style.display='none';
   $('nb-add').onclick=async()=>{const n=$('nb-n').value.trim();if(!n)return;$('nb-n').value='';await db.collection("settings").doc("bigs_v1").set({["b_"+Date.now()]:n},{merge:true})};
@@ -408,6 +432,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   });
 
   const opnP=id=>{
+    if(!pins[id])return;
     edId=id;const bKeys=Object.keys(bigs),cKeys=Object.keys(cats);
     $('p-big').disabled=!isEdit;$('pt').disabled=!isEdit;$('sav').textContent="保存";
     const p=pins[id],c=cats[p.t]||{b:bKeys[0]||"",n:p.n||"ピン",i:"📍",img:"",c:"#3182ce",h:48},bId=bigs[c.b]?c.b:(bKeys[0]||"");
@@ -429,8 +454,20 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     await db.collection("pins").doc(edId).update({n,t});
   };
   $('del').onclick=async()=>{if(edId){$('md-pin').style.display='none';await db.collection("pins").doc(edId).delete()}};
-  $('st').onclick=async()=>{if(edId){const h=(cats[pins[edId].t]||{h:48}).h,now=Date.now();$('md-pin').style.display='none';await db.collection("pins").doc(edId).update({s:now,r:now+h*3600000})}};
-  $('rt').onclick=async()=>{if(edId){$('md-pin').style.display='none';await db.collection("pins").doc(edId).update({s:null,r:null})}};
+  $('st').onclick=async()=>{
+    if(!edId||!pins[edId])return;
+    const target=edId,h=(cats[pins[target].t]||{h:48}).h,now=Date.now(),r=now+h*3600000;
+    pins[target].s=now;pins[target].r=r;renP();
+    $('md-pin').style.display='none';
+    await db.collection("pins").doc(target).update({s:now,r});
+  };
+  $('rt').onclick=async()=>{
+    if(!edId||!pins[edId])return;
+    const target=edId;
+    pins[target].s=null;pins[target].r=null;renP();
+    $('md-pin').style.display='none';
+    await db.collection("pins").doc(target).update({s:null,r:null});
+  };
 
   function renP(){
     if(dragPin)return;
@@ -446,10 +483,6 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       const deg=Math.round(pct*3.6),ringBg=isWait?`conic-gradient(${ci.c} ${deg}deg, #333 ${deg}deg)`:ci.c;
       const inner=ci.img?`<img src="${ci.img}">`:ci.i;
       el.innerHTML=`<div class="pin-body" style="transform:translateX(-50%) scale(${pScale})"><div class="ring" style="background:${ringBg}"><div class="pi">${inner}</div></div></div>`;
-      el.onclick=e=>{
-        e.stopPropagation();
-        if(!moved&&!blockClick&&!addM)opnP(id);
-      };
       $('pl').appendChild(el);
     });
   }
@@ -458,3 +491,4 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
 </script>
 </body>
 </html>
+
