@@ -114,7 +114,6 @@ body.is-edit .pin{cursor:grab}
   <label class="btn" style="text-align:center;background:#28a745">📤 バックアップファイルから復元<input type="file" id="bk-ul" accept=".json" style="display:none"></label>
   <div class="ma"><button type="button" id="bk-can">閉じる</button></div>
 </div></div>
-
 <script>
 const c2s=a=>String.fromCharCode(...a),cdn=c2s([104,116,116,112,115,58,47,47,119,119,119,46,103,115,116,97,116,105,99,46,99,111,109,47,102,105,114,101,98,97,115,101,106,115,47,49,48,46,56,46,48,47]);
 const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.src=cdn+f;s.onload=ok;s.onerror=ng;document.head.appendChild(s)});
@@ -168,6 +167,10 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   let blockClick=0;
   let savingPins={};
 
+  const lockPinPos=(id,x,y)=>{
+    savingPins[id]={x,y,until:Date.now()+8000};
+  };
+
   const endPinDrag=async()=>{
     if(!dragPin)return;
     const dp=dragPin,wasMoved=moved;
@@ -177,12 +180,9 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     if(wasMoved){
       blockClick=1;setTimeout(()=>blockClick=0,180);
       const nx=pins[dp.id].x,ny=pins[dp.id].y;
-      savingPins[dp.id]={x:nx,y:ny};
-      try{
-        await db.collection("pins").doc(dp.id).update({x:nx,y:ny});
-      }finally{
-        delete savingPins[dp.id];
-      }
+      lockPinPos(dp.id,nx,ny);
+      await db.collection("pins").doc(dp.id).update({x:nx,y:ny});
+      lockPinPos(dp.id,nx,ny);
     }
   };
 
@@ -273,7 +273,6 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     }
   });
   mc.addEventListener('wheel',e=>{e.preventDefault();const nSc=Math.min(Math.max(minSc,sc*(e.deltaY<0?1.5:0.5)),10);px=e.clientX-(e.clientX-px)*(nSc/sc);py=e.clientY-(e.clientY-py)*(nSc/sc);sc=nSc;upd()},{passive:false});
-
   $('nc-img').onchange=e=>{
     const f=e.target.files[0];if(!f)return;
     const r=new FileReader();r.onload=ev=>{
@@ -359,7 +358,6 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   };
   db.collection("settings").doc("bigs_v1").onSnapshot(d=>{bigs=d.exists?d.data():{};bUI()});
   db.collection("settings").doc("cats_v4").onSnapshot(d=>{cats=d.exists?d.data():{};bUI();renP()});
-
   $('cmod').onclick=()=>{resetCatForm();bUI();$('md-cat').style.display='flex'};
   $('c-can').onclick=()=>$('md-cat').style.display='none';
   $('nb-add').onclick=async()=>{const n=$('nb-n').value.trim();if(!n)return;$('nb-n').value='';await db.collection("settings").doc("bigs_v1").set({["b_"+Date.now()]:n},{merge:true})};
@@ -399,12 +397,18 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
 
   db.collection("pins").onSnapshot(s=>{
     if(dragPin)return;
-    const nextPins={};
+    const now=Date.now(),nextPins={};
     s.forEach(d=>{
-      const data=d.data();
-      if(savingPins[d.id]){
-        data.x=savingPins[d.id].x;
-        data.y=savingPins[d.id].y;
+      const data=d.data(),lk=savingPins[d.id];
+      if(lk){
+        if(data.x===lk.x&&data.y===lk.y&&!s.metadata.fromCache){
+          delete savingPins[d.id];
+        }else if(now<lk.until){
+          data.x=lk.x;
+          data.y=lk.y;
+        }else{
+          delete savingPins[d.id];
+        }
       }
       nextPins[d.id]=data;
     });
@@ -428,6 +432,9 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     if(moved||blockClick||!isEdit||!addM||!rapidCat||e.target.closest('.pin'))return;
     const x=Math.round((e.clientX-px)/sc),y=Math.round((e.clientY-py)/sc);
     const n=(cats[rapidCat]||{n:"ピン"}).n,id="p_"+Date.now();
+    lockPinPos(id,x,y);
+    pins[id]={x,y,n,t:rapidCat,r:null,s:null};
+    renP();
     await db.collection("pins").doc(id).set({x,y,n,t:rapidCat,r:null,s:null});
   });
 
@@ -453,7 +460,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     }
     await db.collection("pins").doc(edId).update({n,t});
   };
-  $('del').onclick=async()=>{if(edId){$('md-pin').style.display='none';await db.collection("pins").doc(edId).delete()}};
+  $('del').onclick=async()=>{if(edId){$('md-pin').style.display='none';delete savingPins[edId];await db.collection("pins").doc(edId).delete()}};
   $('st').onclick=async()=>{
     if(!edId||!pins[edId])return;
     const target=edId,h=(cats[pins[target].t]||{h:48}).h,now=Date.now(),r=now+h*3600000;
@@ -491,4 +498,3 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
 </script>
 </body>
 </html>
-
