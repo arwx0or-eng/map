@@ -124,7 +124,16 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   let bigs={},cats={},pins={},flt={},expBig=null,accOpen={},isEdit=0,addM=0,rapidCat=null,edId=null,edCatId=null,selImg="";
   let sc=1,fitSc=1,minSc=0.2,px=0,py=0,isDrag=0,moved=0,sx=0,sy=0,pDist=0,pMid={x:0,y:0},iSc=1,iPos={x:0,y:0};
   let dragPin=null,tapPin=null,tapMap=null,psx=0,psy=0,pinSizes=[0.7,1.0,1.35],szIdx=1,szNames=["小","中","大"];
-  let confirmedPos={}; // 自分の端末が確定させた最新座標を永続ガード
+  let confirmedPos={};
+  try{confirmedPos=JSON.parse(localStorage.getItem('map_cpos')||'{}')}catch(e){confirmedPos={}}
+  const saveLocalPos=(id,x,y)=>{
+    confirmedPos[id]={x,y};
+    try{localStorage.setItem('map_cpos',JSON.stringify(confirmedPos))}catch(e){}
+  };
+  const delLocalPos=id=>{
+    delete confirmedPos[id];
+    try{localStorage.setItem('map_cpos',JSON.stringify(confirmedPos))}catch(e){}
+  };
 
   const clampPos=()=>{
     const im=$('mi');if(!im.naturalWidth)return;
@@ -171,10 +180,14 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     if(!isEdit||!addM||!rapidCat)return;
     const x=Math.round((clientX-px)/sc),y=Math.round((clientY-py)/sc);
     const n=(cats[rapidCat]||{n:"ピン"}).n,id="p_"+Date.now()+"_"+Math.floor(Math.random()*1000);
-    confirmedPos[id]={x,y};
+    saveLocalPos(id,x,y);
     pins[id]={x,y,n,t:rapidCat,r:null,s:null};
     renP();
-    await db.collection("pins").doc(id).set({x,y,n,t:rapidCat,r:null,s:null});
+    try{
+      await db.collection("pins").doc(id).set({x,y,n,t:rapidCat,r:null,s:null});
+    }catch(err){
+      alert("新規配置の保存エラー: "+err.message);
+    }
   };
 
   const endPinDrag=async()=>{
@@ -185,8 +198,12 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     if(el)el.style.zIndex='';
     if(wasMoved&&pins[dp.id]){
       const nx=pins[dp.id].x,ny=pins[dp.id].y;
-      confirmedPos[dp.id]={x:nx,y:ny};
-      await db.collection("pins").doc(dp.id).update({x:nx,y:ny});
+      saveLocalPos(dp.id,nx,ny);
+      try{
+        await db.collection("pins").doc(dp.id).set({x:nx,y:ny},{merge:true});
+      }catch(err){
+        alert("ピン移動の保存エラー: "+err.message);
+      }
       return 1;
     }
     return 0;
@@ -399,7 +416,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
         const d=JSON.parse(ev.target.result);
         if(!d.bigs||!d.cats||!d.pins)return alert("無効なバックアップファイルです");
         if(!confirm("現在のデータを上書きして復元しますか？"))return;
-        confirmedPos={};
+        confirmedPos={};try{localStorage.removeItem('map_cpos')}catch(e){}
         await db.collection("settings").doc("bigs_v1").set(d.bigs);
         await db.collection("settings").doc("cats_v4").set(d.cats);
         const batch=db.batch();
@@ -417,8 +434,12 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     s.forEach(d=>{
       const data=d.data();
       if(confirmedPos[d.id]){
-        data.x=confirmedPos[d.id].x;
-        data.y=confirmedPos[d.id].y;
+        if(data.x===confirmedPos[d.id].x&&data.y===confirmedPos[d.id].y&&!s.metadata.fromCache){
+          delLocalPos(d.id);
+        }else{
+          data.x=confirmedPos[d.id].x;
+          data.y=confirmedPos[d.id].y;
+        }
       }
       nextPins[d.id]=data;
     });
@@ -458,22 +479,31 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       addM=1;rapidCat=t;$('add').classList.add('act');$('add').textContent=`配置終了(${n})`;
       return;
     }
-    await db.collection("pins").doc(edId).update({n,t});
+    const p=pins[edId];
+    await db.collection("pins").doc(edId).set({x:p.x,y:p.y,n,t},{merge:true});
   };
-  $('del').onclick=async()=>{if(edId){$('md-pin').style.display='none';delete confirmedPos[edId];await db.collection("pins").doc(edId).delete()}};
+  $('del').onclick=async()=>{if(edId){$('md-pin').style.display='none';delLocalPos(edId);await db.collection("pins").doc(edId).delete()}};
   $('st').onclick=async()=>{
     if(!edId||!pins[edId])return;
-    const target=edId,h=(cats[pins[target].t]||{h:48}).h,now=Date.now(),r=now+h*3600000;
-    pins[target].s=now;pins[target].r=r;renP();
+    const target=edId,p=pins[target],h=(cats[p.t]||{h:48}).h,now=Date.now(),r=now+h*3600000;
+    p.s=now;p.r=r;renP();
     $('md-pin').style.display='none';
-    await db.collection("pins").doc(target).update({s:now,r});
+    try{
+      await db.collection("pins").doc(target).set({x:p.x,y:p.y,s:now,r},{merge:true});
+    }catch(err){
+      alert("タイマー開始の保存エラー: "+err.message);
+    }
   };
   $('rt').onclick=async()=>{
     if(!edId||!pins[edId])return;
-    const target=edId;
-    pins[target].s=null;pins[target].r=null;renP();
+    const target=edId,p=pins[target];
+    p.s=null;p.r=null;renP();
     $('md-pin').style.display='none';
-    await db.collection("pins").doc(target).update({s:null,r:null});
+    try{
+      await db.collection("pins").doc(target).set({x:p.x,y:p.y,s:null,r:null},{merge:true});
+    }catch(err){
+      alert("回復リセットの保存エラー: "+err.message);
+    }
   };
 
   function renP(){
