@@ -164,11 +164,32 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     document.body.classList.toggle('is-edit',isEdit);$('mbtn').classList.toggle('edt',isEdit);
     $('mbtn').textContent=isEdit?"✏️ 編集":"🔒 閲覧";
   };
+
   const mc=$('mc');
+  let blockClick=0;
+
+  const endPinDrag=async()=>{
+    if(!dragPin)return;
+    const dp=dragPin,wasMoved=moved;
+    dragPin=null;
+    const el=document.querySelector(`.pin[data-id="${dp.id}"]`);
+    if(el)el.style.zIndex='';
+    if(wasMoved){
+      blockClick=1;setTimeout(()=>blockClick=0,120);
+      await db.collection("pins").doc(dp.id).update({x:pins[dp.id].x,y:pins[dp.id].y});
+    }
+  };
+
   mc.addEventListener('touchstart',e=>{
     if(e.touches.length===1){
-      const t=e.touches[0];
-      if(isEdit&&!addM&&t.target.closest('.pin')){const id=t.target.closest('.pin').dataset.id;dragPin={id,ox:pins[id].x,oy:pins[id].y};psx=t.clientX;psy=t.clientY;moved=0;return}
+      const t=e.touches[0],pEl=t.target.closest('.pin');
+      if(isEdit&&pEl){
+        e.stopPropagation();
+        const id=pEl.dataset.id;
+        dragPin={id,ox:pins[id].x,oy:pins[id].y};psx=t.clientX;psy=t.clientY;moved=0;
+        pEl.style.zIndex=99;
+        return;
+      }
       isDrag=1;moved=0;sx=t.clientX-px;sy=t.clientY-py;
     }else if(e.touches.length===2){
       isDrag=0;dragPin=null;moved=1;const t1=e.touches[0],t2=e.touches[1];
@@ -182,9 +203,14 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     if(e.touches.length===1){
       const t=e.touches[0];
       if(dragPin){
-        if(Math.hypot(t.clientX-psx,t.clientY-psy)>4)moved=1;
-        pins[dragPin.id].x=Math.round(dragPin.ox+(t.clientX-psx)/sc);pins[dragPin.id].y=Math.round(dragPin.oy+(t.clientY-psy)/sc);
-        const el=document.querySelector(`.pin[data-id="${dragPin.id}"]`);if(el){el.style.left=pins[dragPin.id].x+'px';el.style.top=pins[dragPin.id].y+'px'}
+        e.stopPropagation();
+        if(Math.hypot(t.clientX-psx,t.clientY-psy)>5)moved=1;
+        if(moved){
+          pins[dragPin.id].x=Math.round(dragPin.ox+(t.clientX-psx)/sc);
+          pins[dragPin.id].y=Math.round(dragPin.oy+(t.clientY-psy)/sc);
+          const el=document.querySelector(`.pin[data-id="${dragPin.id}"]`);
+          if(el){el.style.left=pins[dragPin.id].x+'px';el.style.top=pins[dragPin.id].y+'px'}
+        }
       }else if(isDrag){const nx=t.clientX-sx,ny=t.clientY-sy;if(Math.hypot(nx-px,ny-py)>5)moved=1;px=nx;py=ny;upd()}
     }else if(e.touches.length===2){
       const t1=e.touches[0],t2=e.touches[1],nDist=Math.hypot(t1.clientX-t2.clientX,t1.clientY-t2.clientY);
@@ -193,22 +219,33 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     }
   },{passive:false});
 
-  mc.addEventListener('touchend',async()=>{if(dragPin){const dp=dragPin;dragPin=null;if(moved)await db.collection("pins").doc(dp.id).update({x:pins[dp.id].x,y:pins[dp.id].y})}isDrag=0});
+  mc.addEventListener('touchend',async e=>{if(dragPin)e.stopPropagation();await endPinDrag();isDrag=0});
+  mc.addEventListener('touchcancel',()=>{dragPin=null;isDrag=0});
+
   mc.addEventListener('mousedown',e=>{
     const pEl=e.target.closest('.pin');
-    if(isEdit&&!addM&&pEl){const id=pEl.dataset.id;dragPin={id,ox:pins[id].x,oy:pins[id].y};psx=e.clientX;psy=e.clientY;moved=0;return}
+    if(isEdit&&pEl){
+      e.stopPropagation();
+      const id=pEl.dataset.id;
+      dragPin={id,ox:pins[id].x,oy:pins[id].y};psx=e.clientX;psy=e.clientY;moved=0;
+      pEl.style.zIndex=99;
+      return;
+    }
     if(!pEl){isDrag=1;moved=0;sx=e.clientX-px;sy=e.clientY-py}
   });
   window.addEventListener('mousemove',e=>{
     if(dragPin){
-      if(Math.hypot(e.clientX-psx,e.clientY-psy)>3)moved=1;
-      pins[dragPin.id].x=Math.round(dragPin.ox+(e.clientX-psx)/sc);pins[dragPin.id].y=Math.round(dragPin.oy+(e.clientY-psy)/sc);
-      const el=document.querySelector(`.pin[data-id="${dragPin.id}"]`);if(el){el.style.left=pins[dragPin.id].x+'px';el.style.top=pins[dragPin.id].y+'px'}
-    }else if(isDrag){const nx=e.clientX-sx,ny=e.clientY-sy;if(Math.hypot(nx-px,ny-py)>4)moved=1;px=nx;py=ny;upd()}
+      if(Math.hypot(e.clientX-psx,e.clientY-psy)>5)moved=1;
+      if(moved){
+        pins[dragPin.id].x=Math.round(dragPin.ox+(e.clientX-psx)/sc);
+        pins[dragPin.id].y=Math.round(dragPin.oy+(e.clientY-psy)/sc);
+        const el=document.querySelector(`.pin[data-id="${dragPin.id}"]`);
+        if(el){el.style.left=pins[dragPin.id].x+'px';el.style.top=pins[dragPin.id].y+'px'}
+      }
+    }else if(isDrag){const nx=e.clientX-sx,ny=e.clientY-sy;if(Math.hypot(nx-px,ny-py)>5)moved=1;px=nx;py=ny;upd()}
   });
-  window.addEventListener('mouseup',async()=>{if(dragPin){const dp=dragPin;dragPin=null;if(moved)await db.collection("pins").doc(dp.id).update({x:pins[dp.id].x,y:pins[dp.id].y})}isDrag=0});
+  window.addEventListener('mouseup',async()=>{await endPinDrag();isDrag=0});
   mc.addEventListener('wheel',e=>{e.preventDefault();const nSc=Math.min(Math.max(minSc,sc*(e.deltaY<0?1.25:0.75)),10);px=e.clientX-(e.clientX-px)*(nSc/sc);py=e.clientY-(e.clientY-py)*(nSc/sc);sc=nSc;upd()},{passive:false});
-
   $('nc-img').onchange=e=>{
     const f=e.target.files[0];if(!f)return;
     const r=new FileReader();r.onload=ev=>{
@@ -294,7 +331,6 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   };
   db.collection("settings").doc("bigs_v1").onSnapshot(d=>{bigs=d.exists?d.data():{};bUI()});
   db.collection("settings").doc("cats_v4").onSnapshot(d=>{cats=d.exists?d.data():{};bUI();renP()});
-
   $('cmod').onclick=()=>{resetCatForm();bUI();$('md-cat').style.display='flex'};
   $('c-can').onclick=()=>$('md-cat').style.display='none';
   $('nb-add').onclick=async()=>{const n=$('nb-n').value.trim();if(!n)return;$('nb-n').value='';await db.collection("settings").doc("bigs_v1").set({["b_"+Date.now()]:n},{merge:true})};
@@ -332,7 +368,10 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     };r.readAsText(f);e.target.value='';
   };
 
-  db.collection("pins").onSnapshot(s=>{pins={};s.forEach(d=>pins[d.id]=d.data());renP()});
+  db.collection("pins").onSnapshot(s=>{
+    if(dragPin)return;
+    pins={};s.forEach(d=>pins[d.id]=d.data());renP();
+  });
 
   $('add').onclick=()=>{
     if(addM){stopAdd();return}
@@ -347,7 +386,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   };
 
   mc.addEventListener('click',async e=>{
-    if(moved||!isEdit||!addM||!rapidCat||e.target.closest('.pin'))return;
+    if(moved||blockClick||!isEdit||!addM||!rapidCat||e.target.closest('.pin'))return;
     const x=Math.round((e.clientX-px)/sc),y=Math.round((e.clientY-py)/sc);
     const n=(cats[rapidCat]||{n:"ピン"}).n,id="p_"+Date.now();
     await db.collection("pins").doc(id).set({x,y,n,t:rapidCat,r:null,s:null});
@@ -379,6 +418,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   $('rt').onclick=async()=>{if(edId){$('md-pin').style.display='none';await db.collection("pins").doc(edId).update({s:null,r:null})}};
 
   function renP(){
+    if(dragPin)return;
     $('pl').innerHTML='';const now=Date.now(),defC={i:"📍",img:"",c:"#3182ce",h:48};
     const pScale=Math.pow(1/sc,0.58)*pinSizes[szIdx];
     Object.keys(pins).forEach(id=>{
@@ -391,10 +431,14 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       const deg=Math.round(pct*3.6),ringBg=isWait?`conic-gradient(${ci.c} ${deg}deg, #333 ${deg}deg)`:ci.c;
       const inner=ci.img?`<img src="${ci.img}">`:ci.i;
       el.innerHTML=`<div class="ring" style="background:${ringBg}"><div class="pi">${inner}</div></div><div class="pl">${ci.n}</div>`;
-      el.onclick=e=>{if(!moved&&!addM){e.stopPropagation();opnP(id)}};$('pl').appendChild(el);
+      el.onclick=e=>{
+        e.stopPropagation();
+        if(!moved&&!blockClick&&!addM)opnP(id);
+      };
+      $('pl').appendChild(el);
     });
   }
-  setInterval(renP,30000);
+  setInterval(()=>{if(!dragPin)renP()},30000);
 })().catch(e=>alert("エラー:"+e.message));
 </script>
 </body>
