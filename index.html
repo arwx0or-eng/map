@@ -26,9 +26,10 @@ body.is-edit .ed-only{display:inline-block}
 #mc{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#080808;z-index:1}
 #mw{position:absolute;transform-origin:0 0;left:0;top:0}
 #mi{display:block;max-width:none;pointer-events:none;image-rendering:auto;backface-visibility:visible}
-.pin{position:absolute;transform-origin:50% 100%;cursor:pointer;display:flex;flex-direction:column;align-items:center;z-index:10;transition:filter .2s,opacity .2s}
-.pin.wait{filter:brightness(.55) grayscale(.4);opacity:.85}
-.pin.ready{filter:brightness(1.08);opacity:1}
+.pin{position:absolute;width:0;height:0;z-index:10;cursor:pointer}
+.pin-body{position:absolute;left:0;bottom:0;transform-origin:50% 100%;display:flex;flex-direction:column;align-items:center;transition:filter .2s,opacity .2s}
+.pin.wait .pin-body{filter:brightness(.55) grayscale(.4);opacity:.85}
+.pin.ready .pin-body{filter:brightness(1.08);opacity:1}
 body.is-edit .pin{cursor:grab}
 .ring{width:40px;height:40px;border-radius:50%;padding:3px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.9)}
 .pin.ready .ring{box-shadow:0 0 10px rgba(255,255,255,.65),0 2px 6px rgba(0,0,0,.9)}
@@ -137,7 +138,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     clampPos();
     $('mw').style.transform=`translate(${px}px,${py}px) scale(${sc})`;
     const pScale=Math.pow(1/sc,0.58)*pinSizes[szIdx];
-    document.querySelectorAll('.pin').forEach(e=>e.style.transform=`translate(-50%,-100%) scale(${pScale})`);
+    document.querySelectorAll('.pin-body').forEach(e=>e.style.transform=`translateX(-50%) scale(${pScale})`);
     document.body.classList.toggle('hide-lbl',sc<fitSc*1.35);
   };
   const zoomCenter=factor=>{
@@ -444,10 +445,10 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       let pct=100,isWait=false;
       if(p.r&&p.r>now){isWait=true;const total=(p.s&&p.r>p.s)?(p.r-p.s):(ci.h*3600000);pct=Math.max(0,Math.min(100,Math.round((1-(p.r-now)/total)*100)))}
       el.className='pin '+(isWait?'wait':'ready');el.dataset.id=id;
-      el.style.left=p.x+'px';el.style.top=p.y+'px';el.style.transform=`translate(-50%,-100%) scale(${pScale})`;
+      el.style.left=p.x+'px';el.style.top=p.y+'px';
       const deg=Math.round(pct*3.6),ringBg=isWait?`conic-gradient(${ci.c} ${deg}deg, #333 ${deg}deg)`:ci.c;
       const inner=ci.img?`<img src="${ci.img}">`:ci.i;
-      el.innerHTML=`<div class="ring" style="background:${ringBg}"><div class="pi">${inner}</div></div><div class="pl">${ci.n}</div>`;
+      el.innerHTML=`<div class="pin-body" style="transform:translateX(-50%) scale(${pScale})"><div class="ring" style="background:${ringBg}"><div class="pi">${inner}</div></div><div class="pl">${ci.n}</div></div>`;
       el.onclick=e=>{
         e.stopPropagation();
         if(!moved&&!blockClick&&!addM)opnP(id);
