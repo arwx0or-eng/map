@@ -123,7 +123,8 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   const db=firebase.firestore(),$=id=>document.getElementById(id);
   let bigs={},cats={},pins={},flt={},expBig=null,accOpen={},isEdit=0,addM=0,rapidCat=null,edId=null,edCatId=null,selImg="";
   let sc=1,fitSc=1,minSc=0.2,px=0,py=0,isDrag=0,moved=0,sx=0,sy=0,pDist=0,pMid={x:0,y:0},iSc=1,iPos={x:0,y:0};
-  let dragPin=null,tapPin=null,psx=0,psy=0,pinSizes=[0.7,1.0,1.35],szIdx=1,szNames=["小","中","大"];
+  let dragPin=null,tapPin=null,tapMap=null,psx=0,psy=0,pinSizes=[0.7,1.0,1.35],szIdx=1,szNames=["小","中","大"];
+  let confirmedPos={}; // 自分の端末が確定させた最新座標を永続ガード
 
   const clampPos=()=>{
     const im=$('mi');if(!im.naturalWidth)return;
@@ -164,32 +165,39 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   };
 
   const mc=$('mc');
-  let blockClick=0;
-  let savingPins={};
+  let touchLock=0;
 
-  const lockPinPos=(id,x,y)=>{
-    savingPins[id]={x,y,until:Date.now()+8000};
+  const placeNewPin=async(clientX,clientY)=>{
+    if(!isEdit||!addM||!rapidCat)return;
+    const x=Math.round((clientX-px)/sc),y=Math.round((clientY-py)/sc);
+    const n=(cats[rapidCat]||{n:"ピン"}).n,id="p_"+Date.now()+"_"+Math.floor(Math.random()*1000);
+    confirmedPos[id]={x,y};
+    pins[id]={x,y,n,t:rapidCat,r:null,s:null};
+    renP();
+    await db.collection("pins").doc(id).set({x,y,n,t:rapidCat,r:null,s:null});
   };
 
   const endPinDrag=async()=>{
-    if(!dragPin)return;
+    if(!dragPin)return 0;
     const dp=dragPin,wasMoved=moved;
     dragPin=null;
     const el=document.querySelector(`.pin[data-id="${dp.id}"]`);
     if(el)el.style.zIndex='';
-    if(wasMoved){
-      blockClick=1;setTimeout(()=>blockClick=0,180);
+    if(wasMoved&&pins[dp.id]){
       const nx=pins[dp.id].x,ny=pins[dp.id].y;
-      lockPinPos(dp.id,nx,ny);
+      confirmedPos[dp.id]={x:nx,y:ny};
       await db.collection("pins").doc(dp.id).update({x:nx,y:ny});
-      lockPinPos(dp.id,nx,ny);
+      return 1;
     }
+    return 0;
   };
 
   mc.addEventListener('touchstart',e=>{
+    touchLock=1;
     if(e.touches.length===1){
       const t=e.touches[0],pEl=t.target.closest('.pin');
       tapPin=pEl?{id:pEl.dataset.id,x:t.clientX,y:t.clientY}:null;
+      tapMap=!pEl?{x:t.clientX,y:t.clientY}:null;
       if(isEdit&&pEl){
         e.stopPropagation();
         const id=pEl.dataset.id;
@@ -199,7 +207,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       }
       isDrag=1;moved=0;sx=t.clientX-px;sy=t.clientY-py;
     }else if(e.touches.length===2){
-      isDrag=0;dragPin=null;tapPin=null;moved=1;const t1=e.touches[0],t2=e.touches[1];
+      isDrag=0;dragPin=null;tapPin=null;tapMap=null;moved=1;const t1=e.touches[0],t2=e.touches[1];
       pDist=Math.hypot(t1.clientX-t2.clientX,t1.clientY-t2.clientY);
       pMid={x:(t1.clientX+t2.clientX)/2,y:(t1.clientY+t2.clientY)/2};iSc=sc;iPos={x:px,y:py};
     }
@@ -210,6 +218,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     if(e.touches.length===1){
       const t=e.touches[0];
       if(tapPin&&Math.hypot(t.clientX-tapPin.x,t.clientY-tapPin.y)>12)tapPin=null;
+      if(tapMap&&Math.hypot(t.clientX-tapMap.x,t.clientY-tapMap.y)>10)tapMap=null;
       if(dragPin){
         e.stopPropagation();
         if(Math.hypot(t.clientX-psx,t.clientY-psy)>6)moved=1;
@@ -228,20 +237,23 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   },{passive:false});
 
   mc.addEventListener('touchend',async e=>{
-    const tp=tapPin;tapPin=null;
+    const tp=tapPin,tm=tapMap;
+    tapPin=null;tapMap=null;
     if(dragPin)e.stopPropagation();
-    await endPinDrag();
+    const didDrag=await endPinDrag();
     isDrag=0;
-    if(tp&&!addM&&!blockClick){
-      blockClick=1;setTimeout(()=>blockClick=0,250);
-      opnP(tp.id);
-    }
+    setTimeout(()=>touchLock=0,400);
+    if(didDrag)return;
+    if(tp&&!addM){opnP(tp.id);return}
+    if(tm&&isEdit&&addM&&rapidCat){await placeNewPin(tm.x,tm.y)}
   });
-  mc.addEventListener('touchcancel',()=>{dragPin=null;tapPin=null;isDrag=0});
+  mc.addEventListener('touchcancel',()=>{dragPin=null;tapPin=null;tapMap=null;isDrag=0;setTimeout(()=>touchLock=0,400)});
 
   mc.addEventListener('mousedown',e=>{
+    if(touchLock)return;
     const pEl=e.target.closest('.pin');
     tapPin=pEl?{id:pEl.dataset.id,x:e.clientX,y:e.clientY}:null;
+    tapMap=!pEl?{x:e.clientX,y:e.clientY}:null;
     if(isEdit&&pEl){
       e.stopPropagation();
       const id=pEl.dataset.id;
@@ -252,7 +264,9 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     if(!pEl){isDrag=1;moved=0;sx=e.clientX-px;sy=e.clientY-py}
   });
   window.addEventListener('mousemove',e=>{
+    if(touchLock)return;
     if(tapPin&&Math.hypot(e.clientX-tapPin.x,e.clientY-tapPin.y)>8)tapPin=null;
+    if(tapMap&&Math.hypot(e.clientX-tapMap.x,e.clientY-tapMap.y)>8)tapMap=null;
     if(dragPin){
       if(Math.hypot(e.clientX-psx,e.clientY-psy)>6)moved=1;
       if(moved){
@@ -264,13 +278,14 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     }else if(isDrag){const nx=e.clientX-sx,ny=e.clientY-sy;if(Math.hypot(nx-px,ny-py)>6)moved=1;px=nx;py=ny;upd()}
   });
   window.addEventListener('mouseup',async()=>{
-    const tp=tapPin;tapPin=null;
-    await endPinDrag();
+    if(touchLock)return;
+    const tp=tapPin,tm=tapMap;
+    tapPin=null;tapMap=null;
+    const didDrag=await endPinDrag();
     isDrag=0;
-    if(tp&&!addM&&!blockClick){
-      blockClick=1;setTimeout(()=>blockClick=0,250);
-      opnP(tp.id);
-    }
+    if(didDrag)return;
+    if(tp&&!addM){opnP(tp.id);return}
+    if(tm&&isEdit&&addM&&rapidCat){await placeNewPin(tm.x,tm.y)}
   });
   mc.addEventListener('wheel',e=>{e.preventDefault();const nSc=Math.min(Math.max(minSc,sc*(e.deltaY<0?1.5:0.5)),10);px=e.clientX-(e.clientX-px)*(nSc/sc);py=e.clientY-(e.clientY-py)*(nSc/sc);sc=nSc;upd()},{passive:false});
   $('nc-img').onchange=e=>{
@@ -384,6 +399,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
         const d=JSON.parse(ev.target.result);
         if(!d.bigs||!d.cats||!d.pins)return alert("無効なバックアップファイルです");
         if(!confirm("現在のデータを上書きして復元しますか？"))return;
+        confirmedPos={};
         await db.collection("settings").doc("bigs_v1").set(d.bigs);
         await db.collection("settings").doc("cats_v4").set(d.cats);
         const batch=db.batch();
@@ -397,18 +413,12 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
 
   db.collection("pins").onSnapshot(s=>{
     if(dragPin)return;
-    const now=Date.now(),nextPins={};
+    const nextPins={};
     s.forEach(d=>{
-      const data=d.data(),lk=savingPins[d.id];
-      if(lk){
-        if(data.x===lk.x&&data.y===lk.y&&!s.metadata.fromCache){
-          delete savingPins[d.id];
-        }else if(now<lk.until){
-          data.x=lk.x;
-          data.y=lk.y;
-        }else{
-          delete savingPins[d.id];
-        }
+      const data=d.data();
+      if(confirmedPos[d.id]){
+        data.x=confirmedPos[d.id].x;
+        data.y=confirmedPos[d.id].y;
       }
       nextPins[d.id]=data;
     });
@@ -427,16 +437,6 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     $('tc').style.display='none';$('sav').textContent="連続配置開始";
     $('md-pin').style.display='flex';
   };
-
-  mc.addEventListener('click',async e=>{
-    if(moved||blockClick||!isEdit||!addM||!rapidCat||e.target.closest('.pin'))return;
-    const x=Math.round((e.clientX-px)/sc),y=Math.round((e.clientY-py)/sc);
-    const n=(cats[rapidCat]||{n:"ピン"}).n,id="p_"+Date.now();
-    lockPinPos(id,x,y);
-    pins[id]={x,y,n,t:rapidCat,r:null,s:null};
-    renP();
-    await db.collection("pins").doc(id).set({x,y,n,t:rapidCat,r:null,s:null});
-  });
 
   const opnP=id=>{
     if(!pins[id])return;
@@ -460,7 +460,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     }
     await db.collection("pins").doc(edId).update({n,t});
   };
-  $('del').onclick=async()=>{if(edId){$('md-pin').style.display='none';delete savingPins[edId];await db.collection("pins").doc(edId).delete()}};
+  $('del').onclick=async()=>{if(edId){$('md-pin').style.display='none';delete confirmedPos[edId];await db.collection("pins").doc(edId).delete()}};
   $('st').onclick=async()=>{
     if(!edId||!pins[edId])return;
     const target=edId,h=(cats[pins[target].t]||{h:48}).h,now=Date.now(),r=now+h*3600000;
