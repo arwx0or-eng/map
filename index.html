@@ -8,7 +8,7 @@
 *{box-sizing:border-box;margin:0;padding:0;font-family:sans-serif;-webkit-tap-highlight-color:transparent;user-select:none}
 html,body{background:#0d0d0d;color:#fff;overflow:hidden;width:100%;height:100%;position:fixed;inset:0}
 #tb{position:fixed;top:0;left:0;right:0;background:rgba(28,28,28,.96);padding:6px 8px;display:flex;flex-wrap:wrap;gap:5px;align-items:center;z-index:20;border-bottom:1px solid #333}
-button,.btn{background:#333;color:#fff;border:1px solid #555;padding:6px 9px;border-radius:6px;font-size:12px;cursor:pointer;font-weight:bold}
+button,.btn,select.t-sel{background:#333;color:#fff;border:1px solid #555;padding:6px 8px;border-radius:6px;font-size:12px;cursor:pointer;font-weight:bold}
 button.act{background:#0066cc;border-color:#3399ff}
 button.edt{background:#b45309;border-color:#f59e0b}
 .ed-only{display:none}
@@ -23,16 +23,18 @@ body.is-edit .ed-only{display:inline-block}
 .bgrp button.exp{background:#0066cc}
 .fbtn{font-size:11px;padding:4px 8px;white-space:nowrap;border-radius:14px;display:flex;align-items:center;gap:4px;flex-shrink:0}.fbtn.off{opacity:.3}
 .fbtn img{width:14px;height:14px;border-radius:50%;object-fit:cover}
+.cnt-tag{font-size:10px;color:#ffd700;margin-left:2px;font-weight:normal}
 #mc{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#080808;z-index:1}
-#mw{position:absolute;transform-origin:0 0;left:0;top:0}
-#mi{display:block;max-width:none;pointer-events:none;image-rendering:auto;backface-visibility:visible}
-.pin{position:absolute;width:0;height:0;z-index:10;cursor:pointer}
-.pin-body{position:absolute;left:0;bottom:0;transform-origin:50% 100%;display:flex;flex-direction:column;align-items:center;transition:filter .2s,opacity .2s}
-.pin.wait .pin-body{filter:brightness(.55) grayscale(.4);opacity:.85}
-.pin.ready .pin-body{filter:brightness(1.08);opacity:1}
+#mw{position:absolute;transform-origin:0 0;left:0;top:0;will-change:transform}
+#mi{display:block;max-width:none;pointer-events:none}
+#pl{--ps:0.7}
+.pin{position:absolute;width:0;height:0;z-index:10;cursor:pointer;contain:layout style}
+.pin-body{position:absolute;left:0;bottom:0;transform-origin:50% 100%;transform:translateX(-50%) scale(var(--ps));display:flex;flex-direction:column;align-items:center}
+.pin.wait .pin-body{opacity:.48}
+.pin.ready .pin-body{opacity:1}
 body.is-edit .pin{cursor:grab}
-.ring{width:40px;height:40px;border-radius:50%;padding:3px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 6px rgba(0,0,0,.9)}
-.pin.ready .ring{box-shadow:0 0 10px rgba(255,255,255,.65),0 2px 6px rgba(0,0,0,.9)}
+.ring{width:40px;height:40px;border-radius:50%;padding:3px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 4px rgba(0,0,0,.85)}
+.pin.ready .ring{outline:1.5px solid rgba(255,255,255,.55)}
 .pi{width:100%;height:100%;border-radius:50%;background:#1a1a1a;display:flex;align-items:center;justify-content:center;font-size:16px;overflow:hidden}
 .pi img{width:100%;height:100%;object-fit:cover}
 #zbox{position:fixed;right:14px;bottom:20px;display:flex;flex-direction:column;gap:6px;z-index:20}
@@ -50,6 +52,7 @@ body.is-edit .pin{cursor:grab}
 </head>
 <body>
 <div id="tb">
+  <select id="map-sel" class="t-sel" title="エリア切替"></select>
   <button id="mbtn">🔒 閲覧</button>
   <button id="add" class="ed-only">＋配置</button>
   <button id="cmod" class="ed-only" title="種類管理">⚙️</button>
@@ -59,7 +62,7 @@ body.is-edit .pin{cursor:grab}
   <div id="fb-big"></div>
   <div id="fb-sub"></div>
 </div>
-<div id="mc"><div id="mw"><img id="mi" src="map.jpg" alt="map.jpg"><div id="pl"></div></div></div>
+<div id="mc"><div id="mw"><img id="mi" src="map.jpg" alt="map"><div id="pl"></div></div></div>
 <div id="zbox">
   <button id="zi" title="+50%">＋</button>
   <button id="zo" title="-50%">－</button>
@@ -121,9 +124,19 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   await ldJs('firebase-app-compat.js');await ldJs('firebase-firestore-compat.js');
   firebase.initializeApp({apiKey:"AIzaSyDjIPswV3lLIjt2mg1l3jKMzXSrrZL2pmo",authDomain:"mapping-20c1e."+c2s([102,105,114,101,98,97,115,101,97,112,112,46,99,111,109]),projectId:"mapping-20c1e",storageBucket:"mapping-20c1e."+c2s([102,105,114,101,98,97,115,101,115,116,111,114,97,103,101,46,97,112,112]),messagingSenderId:"152351478760",appId:"1:152351478760:web:22e72005210ee9a49aca5d"});
   const db=firebase.firestore(),$=id=>document.getElementById(id);
+
+  // ▼ エリア定義（画像ファイル名や表示名はここで変更・追加できます）
+  const MAPS=[
+    {id:"main",name:"地上",src:"map.jpg"},
+    {id:"ug1",name:"地下①",src:"ug1.jpg"},
+    {id:"ug2",name:"ムディア遺跡",src:"ug2.jpg"},
+    {id:"ug3",name:"ザルフ岩窟",src:"ug3.jpg"}
+  ];
+  let curMap="main";
+
   let bigs={},cats={},pins={},flt={},expBig=null,accOpen={},isEdit=0,addM=0,rapidCat=null,edId=null,edCatId=null,selImg="";
   let sc=1,fitSc=1,minSc=0.2,px=0,py=0,isDrag=0,moved=0,sx=0,sy=0,pDist=0,pMid={x:0,y:0},iSc=1,iPos={x:0,y:0};
-  let dragPin=null,tapPin=null,tapMap=null,psx=0,psy=0,pinSizes=[0.7,1.0,1.35],szIdx=1,szNames=["小","中","大"];
+  let dragPin=null,tapPin=null,tapMap=null,psx=0,psy=0,pinSizes=[0.5,0.7,1.0],szIdx=1,szNames=["小","中","大"];
   let confirmedPos={};
   try{confirmedPos=JSON.parse(localStorage.getItem('map_cpos')||'{}')}catch(e){confirmedPos={}}
   const saveLocalPos=(id,x,y)=>{
@@ -135,6 +148,19 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     try{localStorage.setItem('map_cpos',JSON.stringify(confirmedPos))}catch(e){}
   };
 
+  // エリア選択プルダウン初期化
+  MAPS.forEach(m=>{
+    const o=document.createElement('option');o.value=m.id;o.textContent=m.name;$('map-sel').appendChild(o);
+  });
+  $('map-sel').onchange=()=>{
+    curMap=$('map-sel').value;
+    const m=MAPS.find(v=>v.id===curMap)||MAPS[0];
+    $('pl').innerHTML='';
+    $('mi').src=m.src;
+    bUI();
+    renP();
+  };
+
   const clampPos=()=>{
     const im=$('mi');if(!im.naturalWidth)return;
     const vw=window.innerWidth,vh=window.innerHeight,w=im.naturalWidth*sc,h=im.naturalHeight*sc;
@@ -144,9 +170,9 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   };
   const upd=()=>{
     clampPos();
-    $('mw').style.transform=`translate(${px}px,${py}px) scale(${sc})`;
+    $('mw').style.transform=`translate3d(${px}px,${py}px,0) scale(${sc})`;
     const pScale=Math.pow(1/sc,0.58)*pinSizes[szIdx];
-    document.querySelectorAll('.pin-body').forEach(e=>e.style.transform=`translateX(-50%) scale(${pScale})`);
+    $('pl').style.setProperty('--ps',pScale.toFixed(4));
   };
   const zoomCenter=factor=>{
     const cx=window.innerWidth/2,cy=window.innerHeight/2;
@@ -180,11 +206,12 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     if(!isEdit||!addM||!rapidCat)return;
     const x=Math.round((clientX-px)/sc),y=Math.round((clientY-py)/sc);
     const n=(cats[rapidCat]||{n:"ピン"}).n,id="p_"+Date.now()+"_"+Math.floor(Math.random()*1000);
+    const data={x,y,n,t:rapidCat,m:curMap,r:null,s:null};
     saveLocalPos(id,x,y);
-    pins[id]={x,y,n,t:rapidCat,r:null,s:null};
-    renP();
+    pins[id]=data;
+    bUI();renP();
     try{
-      await db.collection("pins").doc(id).set({x,y,n,t:rapidCat,r:null,s:null});
+      await db.collection("pins").doc(id).set(data);
     }catch(err){
       alert("新規配置の保存エラー: "+err.message);
     }
@@ -342,7 +369,25 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   };
   $('p-big').onchange=()=>fillSubSel($('p-big').value);
 
+  // ▼ 1回のループで現在エリア＆全エリアの「採取済み数 / 総数」を一括集計
+  const calcCounts=()=>{
+    const now=Date.now(),res={};
+    Object.keys(pins).forEach(id=>{
+      const p=pins[id],t=p.t;if(!t)return;
+      if(!res[t])res[t]={cw:0,ct:0,aw:0,at:0};
+      const isWait=(p.r&&p.r>now)?1:0;
+      res[t].at++;
+      res[t].aw+=isWait;
+      if((p.m||"main")===curMap){
+        res[t].ct++;
+        res[t].cw+=isWait;
+      }
+    });
+    return res;
+  };
+
   const bUI=()=>{
+    const cnts=calcCounts();
     $('fb-big').innerHTML='';$('fb-sub').innerHTML='';$('nc-b').innerHTML='';$('p-big').innerHTML='';$('b-list').innerHTML='';$('c-list').innerHTML='';
     const bKeys=Object.keys(bigs);
     bKeys.forEach(bk=>{
@@ -369,8 +414,9 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       hd.onclick=()=>{accOpen[bk]=!accOpen[bk];bUI()};
       subKeys.forEach(ck=>{
         const c=cats[ck],iconHtml=c.img?`<img src="${c.img}">`:c.i;
+        const st=cnts[ck]||{cw:0,ct:0,aw:0,at:0};
         const row=document.createElement('div');row.className='crow';
-        row.innerHTML=`<span><b style="color:${c.c}">●</b> ${iconHtml} ${c.n} (${c.h}h)</span>`;
+        row.innerHTML=`<span><b style="color:${c.c}">●</b> ${iconHtml} ${c.n} (${c.h}h) <span class="cnt-tag">${st.cw}/${st.ct} [全:${st.aw}/${st.at}]</span></span>`;
         row.onclick=()=>startEditCat(ck);
         const dbn=document.createElement('button');dbn.textContent='削除';dbn.style.cssText='background:#dc3545;padding:3px 7px;font-size:11px';
         dbn.onclick=async e=>{e.stopPropagation();if(confirm(`「${c.n}」を削除？`)){if(edCatId===ck)resetCatForm();await db.collection("settings").doc("cats_v4").update({[ck]:firebase.firestore.FieldValue.delete()})}};
@@ -383,7 +429,9 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     if(expBig&&bigs[expBig]){
       Object.keys(cats).filter(ck=>(cats[ck].b||bKeys[0])===expBig).forEach(ck=>{
         const c=cats[ck],iconHtml=c.img?`<img src="${c.img}">`:c.i;
-        const b=document.createElement('button');b.className='fbtn'+(flt[ck]?'':' off');b.innerHTML=`${iconHtml} ${c.n}`;
+        const st=cnts[ck]||{cw:0,ct:0,aw:0,at:0};
+        const b=document.createElement('button');b.className='fbtn'+(flt[ck]?'':' off');
+        b.innerHTML=`${iconHtml} ${c.n}<span class="cnt-tag">${st.cw}/${st.ct} [全:${st.aw}/${st.at}]</span>`;
         b.onclick=()=>{flt[ck]=!flt[ck];bUI();renP()};$('fb-sub').appendChild(b);
       });
     }
@@ -444,6 +492,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       nextPins[d.id]=data;
     });
     pins=nextPins;
+    bUI();
     renP();
   });
 
@@ -480,13 +529,14 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       return;
     }
     const p=pins[edId];
+    p.n=n;p.t=t;bUI();renP();
     await db.collection("pins").doc(edId).set({x:p.x,y:p.y,n,t},{merge:true});
   };
-  $('del').onclick=async()=>{if(edId){$('md-pin').style.display='none';delLocalPos(edId);await db.collection("pins").doc(edId).delete()}};
+  $('del').onclick=async()=>{if(edId){const target=edId;$('md-pin').style.display='none';delLocalPos(target);delete pins[target];bUI();renP();await db.collection("pins").doc(target).delete()}};
   $('st').onclick=async()=>{
     if(!edId||!pins[edId])return;
     const target=edId,p=pins[target],h=(cats[p.t]||{h:48}).h,now=Date.now(),r=now+h*3600000;
-    p.s=now;p.r=r;renP();
+    p.s=now;p.r=r;bUI();renP();
     $('md-pin').style.display='none';
     try{
       await db.collection("pins").doc(target).set({x:p.x,y:p.y,s:now,r},{merge:true});
@@ -497,7 +547,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   $('rt').onclick=async()=>{
     if(!edId||!pins[edId])return;
     const target=edId,p=pins[target];
-    p.s=null;p.r=null;renP();
+    p.s=null;p.r=null;bUI();renP();
     $('md-pin').style.display='none';
     try{
       await db.collection("pins").doc(target).set({x:p.x,y:p.y,s:null,r:null},{merge:true});
@@ -508,10 +558,12 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
 
   function renP(){
     if(dragPin)return;
-    $('pl').innerHTML='';const now=Date.now(),defC={i:"📍",img:"",c:"#3182ce",h:48};
-    const pScale=Math.pow(1/sc,0.58)*pinSizes[szIdx];
+    const pl=$('pl'),now=Date.now(),defC={i:"📍",img:"",c:"#3182ce",h:48};
+    const frag=document.createDocumentFragment();
     Object.keys(pins).forEach(id=>{
-      const p=pins[id];if(flt[p.t]===false||flt[p.t]===0)return;
+      const p=pins[id];
+      if((p.m||"main")!==curMap)return;
+      if(flt[p.t]===false||flt[p.t]===0)return;
       const ci=cats[p.t]||{...defC,n:p.n||"ピン"},el=document.createElement('div');
       let pct=100,isWait=false;
       if(p.r&&p.r>now){isWait=true;const total=(p.s&&p.r>p.s)?(p.r-p.s):(ci.h*3600000);pct=Math.max(0,Math.min(100,Math.round((1-(p.r-now)/total)*100)))}
@@ -519,11 +571,13 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
       el.style.left=p.x+'px';el.style.top=p.y+'px';
       const deg=Math.round(pct*3.6),ringBg=isWait?`conic-gradient(${ci.c} ${deg}deg, #333 ${deg}deg)`:ci.c;
       const inner=ci.img?`<img src="${ci.img}">`:ci.i;
-      el.innerHTML=`<div class="pin-body" style="transform:translateX(-50%) scale(${pScale})"><div class="ring" style="background:${ringBg}"><div class="pi">${inner}</div></div></div>`;
-      $('pl').appendChild(el);
+      el.innerHTML=`<div class="pin-body"><div class="ring" style="background:${ringBg}"><div class="pi">${inner}</div></div></div>`;
+      frag.appendChild(el);
     });
+    pl.innerHTML='';
+    pl.appendChild(frag);
   }
-  setInterval(()=>{if(!dragPin)renP()},30000);
+  setInterval(()=>{if(!dragPin){bUI();renP()}},30000);
 })().catch(e=>alert("エラー:"+e.message));
 </script>
 </body>
