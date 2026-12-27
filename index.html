@@ -23,21 +23,21 @@ body.is-edit .ed-only{display:inline-block}
 .bgrp button.exp{background:#0066cc}
 .fbtn{font-size:11px;padding:4px 8px;white-space:nowrap;border-radius:14px;display:flex;align-items:center;gap:4px;flex-shrink:0}.fbtn.off{opacity:.3}
 .fbtn img{width:14px;height:14px;border-radius:50%;object-fit:cover}
-.cnt-tag{font-size:10px;color:#ffd700;margin-left:2px;font-weight:normal}
+.cnt-tag{font-size:10px;color:#fff;margin-left:2px;font-weight:normal}
 #mc{position:fixed;inset:0;overflow:hidden;touch-action:none;background:#080808;z-index:1}
-#mw{position:absolute;transform-origin:0 0;left:0;top:0;will-change:transform}
+#mw{position:absolute;transform-origin:0 0;left:0;top:0}
 #mi{display:block;max-width:none;pointer-events:none}
 #pl{--ps:0.7}
-.pin{position:absolute;width:0;height:0;z-index:10;cursor:pointer;contain:layout style}
+.pin{position:absolute;width:0;height:0;z-index:10;cursor:pointer}
 .pin-body{position:absolute;left:0;bottom:0;transform-origin:50% 100%;transform:translateX(-50%) scale(var(--ps));display:flex;flex-direction:column;align-items:center}
-.pin.wait .pin-body{opacity:.48}
+.pin.wait .pin-body{opacity:.72}
 .pin.ready .pin-body{opacity:1}
 body.is-edit .pin{cursor:grab}
 .ring{width:40px;height:40px;border-radius:50%;padding:3px;display:flex;align-items:center;justify-content:center;box-shadow:0 2px 4px rgba(0,0,0,.85)}
 .pin.ready .ring{outline:1.5px solid rgba(255,255,255,.55)}
 .pi{width:100%;height:100%;border-radius:50%;background:#1a1a1a;display:flex;align-items:center;justify-content:center;font-size:16px;overflow:hidden}
 .pi img{width:100%;height:100%;object-fit:cover}
-#zbox{position:fixed;right:14px;bottom:20px;display:flex;flex-direction:column;gap:6px;z-index:20}
+#zbox{position:fixed;right:14px;bottom:20px;display:flex;flex-direction:column;gap:6px;z-index:25}
 #zbox button{width:42px;height:42px;border-radius:50%;font-size:18px;background:rgba(30,30,30,.92);border:1px solid #666;box-shadow:0 3px 8px rgba(0,0,0,.8);display:flex;align-items:center;justify-content:center;padding:0}
 .md{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:30;align-items:center;justify-content:center}
 .mc{background:#242424;padding:16px;border-radius:10px;width:92%;max-width:360px;max-height:85vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;border:1px solid #444}
@@ -125,7 +125,6 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   firebase.initializeApp({apiKey:"AIzaSyDjIPswV3lLIjt2mg1l3jKMzXSrrZL2pmo",authDomain:"mapping-20c1e."+c2s([102,105,114,101,98,97,115,101,97,112,112,46,99,111,109]),projectId:"mapping-20c1e",storageBucket:"mapping-20c1e."+c2s([102,105,114,101,98,97,115,101,115,116,111,114,97,103,101,46,97,112,112]),messagingSenderId:"152351478760",appId:"1:152351478760:web:22e72005210ee9a49aca5d"});
   const db=firebase.firestore(),$=id=>document.getElementById(id);
 
-  // ▼ エリア定義（画像ファイル名や表示名はここで変更・追加できます）
   const MAPS=[
     {id:"main",name:"地上",src:"map.jpg"},
     {id:"ug1",name:"地下①",src:"ug1.jpg"},
@@ -137,7 +136,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   let bigs={},cats={},pins={},flt={},expBig=null,accOpen={},isEdit=0,addM=0,rapidCat=null,edId=null,edCatId=null,selImg="";
   let sc=1,fitSc=1,minSc=0.2,px=0,py=0,isDrag=0,moved=0,sx=0,sy=0,pDist=0,pMid={x:0,y:0},iSc=1,iPos={x:0,y:0};
   let dragPin=null,tapPin=null,tapMap=null,psx=0,psy=0,pinSizes=[0.5,0.7,1.0],szIdx=1,szNames=["小","中","大"];
-  let confirmedPos={};
+  let confirmedPos={},rafPending=0;
   try{confirmedPos=JSON.parse(localStorage.getItem('map_cpos')||'{}')}catch(e){confirmedPos={}}
   const saveLocalPos=(id,x,y)=>{
     confirmedPos[id]={x,y};
@@ -148,7 +147,6 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     try{localStorage.setItem('map_cpos',JSON.stringify(confirmedPos))}catch(e){}
   };
 
-  // エリア選択プルダウン初期化
   MAPS.forEach(m=>{
     const o=document.createElement('option');o.value=m.id;o.textContent=m.name;$('map-sel').appendChild(o);
   });
@@ -168,11 +166,15 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     px=Math.min(Math.max(px,vw-w-padX),padX);
     py=Math.min(Math.max(py,vh-h-padY),padY);
   };
-  const upd=()=>{
+  const applyUpd=()=>{
+    rafPending=0;
     clampPos();
-    $('mw').style.transform=`translate3d(${px}px,${py}px,0) scale(${sc})`;
+    $('mw').style.transform=`translate(${px}px,${py}px) scale(${sc})`;
     const pScale=Math.pow(1/sc,0.58)*pinSizes[szIdx];
     $('pl').style.setProperty('--ps',pScale.toFixed(4));
+  };
+  const upd=()=>{
+    if(!rafPending){rafPending=1;requestAnimationFrame(applyUpd)}
   };
   const zoomCenter=factor=>{
     const cx=window.innerWidth/2,cy=window.innerHeight/2;
@@ -187,7 +189,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     const tbH=$('tb').offsetHeight||65,vw=window.innerWidth,vh=window.innerHeight-tbH;
     fitSc=Math.min(vw/im.naturalWidth,vh/im.naturalHeight);
     minSc=fitSc*0.92;
-    sc=fitSc;px=(vw-im.naturalWidth*sc)/2;py=tbH+(vh-im.naturalHeight*sc)/2;upd();
+    sc=fitSc;px=(vw-im.naturalWidth*sc)/2;py=tbH+(vh-im.naturalHeight*sc)/2;applyUpd();
   };
   $('mi').onload=fitMap;$('rv').onclick=fitMap;if($('mi').complete)fitMap();
 
@@ -369,7 +371,6 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
   };
   $('p-big').onchange=()=>fillSubSel($('p-big').value);
 
-  // ▼ 1回のループで現在エリア＆全エリアの「採取済み数 / 総数」を一括集計
   const calcCounts=()=>{
     const now=Date.now(),res={};
     Object.keys(pins).forEach(id=>{
@@ -385,6 +386,13 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
     });
     return res;
   };
+
+  // ▼ 基本は白(#fff)、総数>0かつ採取済み===総数で一致した時だけ黄色(#ffd700)＋太字
+  const fmtPair=(w,t)=>{
+    const done=(t>0&&w===t);
+    return `<span style="${done?'color:#ffd700;font-weight:bold':'color:#fff'}">${w}/${t}</span>`;
+  };
+  const fmtCntHtml=st=>`<span class="cnt-tag">${fmtPair(st.cw,st.ct)} [${fmtPair(st.aw,st.at)}]</span>`;
 
   const bUI=()=>{
     const cnts=calcCounts();
@@ -416,7 +424,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
         const c=cats[ck],iconHtml=c.img?`<img src="${c.img}">`:c.i;
         const st=cnts[ck]||{cw:0,ct:0,aw:0,at:0};
         const row=document.createElement('div');row.className='crow';
-        row.innerHTML=`<span><b style="color:${c.c}">●</b> ${iconHtml} ${c.n} (${c.h}h) <span class="cnt-tag">${st.cw}/${st.ct} [全:${st.aw}/${st.at}]</span></span>`;
+        row.innerHTML=`<span><b style="color:${c.c}">●</b> ${iconHtml} ${c.n} (${c.h}h) ${fmtCntHtml(st)}</span>`;
         row.onclick=()=>startEditCat(ck);
         const dbn=document.createElement('button');dbn.textContent='削除';dbn.style.cssText='background:#dc3545;padding:3px 7px;font-size:11px';
         dbn.onclick=async e=>{e.stopPropagation();if(confirm(`「${c.n}」を削除？`)){if(edCatId===ck)resetCatForm();await db.collection("settings").doc("cats_v4").update({[ck]:firebase.firestore.FieldValue.delete()})}};
@@ -431,7 +439,7 @@ const ldJs=f=>new Promise((ok,ng)=>{const s=document.createElement('script');s.s
         const c=cats[ck],iconHtml=c.img?`<img src="${c.img}">`:c.i;
         const st=cnts[ck]||{cw:0,ct:0,aw:0,at:0};
         const b=document.createElement('button');b.className='fbtn'+(flt[ck]?'':' off');
-        b.innerHTML=`${iconHtml} ${c.n}<span class="cnt-tag">${st.cw}/${st.ct} [全:${st.aw}/${st.at}]</span>`;
+        b.innerHTML=`${iconHtml} ${c.n} ${fmtCntHtml(st)}`;
         b.onclick=()=>{flt[ck]=!flt[ck];bUI();renP()};$('fb-sub').appendChild(b);
       });
     }
